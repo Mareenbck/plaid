@@ -1,1 +1,1 @@
-src/@types/graphql.d.ts
+src/graphql/generated.d.ts

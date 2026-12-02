@@ -16,6 +16,12 @@
     "noEmit": true,
     "jsx": "react-jsx",
 
+    /* Path aliases (keep in sync with resolve.alias in vite.config.ts) */
+    "paths": {
+      "@components/*": ["./src/components/*"],
+      "@graphql/*": ["./src/graphql/*"]
+    },
+
     /* Linting */
     "strict": true,
     "noUnusedLocals": true,

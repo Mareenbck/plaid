@@ -4,7 +4,7 @@ const config: CodegenConfig = {
   schema: '../api/schema.graphql',
   documents: ['src/**/*.gql.ts'],
   generates: {
-    'src/@types/graphql.d.ts': {
+    'src/graphql/generated.d.ts': {
       plugins: ['typescript', 'typescript-operations'],
       config: {
         // `erasableSyntaxOnly` in tsconfig forbids TS enums: emit string unions instead.

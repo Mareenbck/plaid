@@ -1,10 +1,8 @@
 # frozen_string_literal: true
 
 class GraphqlController < ApplicationController
-  # If accessing from outside this domain, nullify the session
-  # This allows for outside API access while preventing CSRF attacks,
-  # but you'll have to authenticate your user separately
-  # protect_from_forgery with: :null_session
+  # Raised when the client sends `variables` that cannot be read: a client error (400), not a server bug.
+  class InvalidVariablesError < StandardError; end
 
   def execute
     variables = prepare_variables(params[:variables])
@@ -16,6 +14,8 @@ class GraphqlController < ApplicationController
     }
     result = PlaidSchema.execute(query, variables: variables, context: context, operation_name: operation_name)
     render json: result
+  rescue InvalidVariablesError => e
+    render json: { errors: [ { message: e.message } ] }, status: :bad_request
   rescue StandardError => e
     raise e unless Rails.env.development?
     handle_error_in_development(e)
@@ -28,7 +28,7 @@ class GraphqlController < ApplicationController
     case variables_param
     when String
       if variables_param.present?
-        JSON.parse(variables_param) || {}
+        parse_json_variables(variables_param)
       else
         {}
       end
@@ -39,8 +39,18 @@ class GraphqlController < ApplicationController
     when nil
       {}
     else
-      raise ArgumentError, "Unexpected parameter: #{variables_param}"
+      raise InvalidVariablesError, "Invalid variables: expected a JSON object, got #{variables_param.class}"
     end
+  end
+
+  def parse_json_variables(json)
+    parsed = JSON.parse(json)
+    return parsed if parsed.is_a?(Hash)
+    return {} if parsed.nil?
+
+    raise InvalidVariablesError, "Invalid variables: expected a JSON object, got #{parsed.class}"
+  rescue JSON::ParserError => e
+    raise InvalidVariablesError, "Invalid variables JSON: #{e.message}"
   end
 
   def handle_error_in_development(e)

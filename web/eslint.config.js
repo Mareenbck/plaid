@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', 'src/@types/graphql.d.ts']),
+  globalIgnores(['dist', 'src/graphql/generated.d.ts']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

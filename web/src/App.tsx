@@ -1,4 +1,4 @@
-import { ApiStatus } from './components/api-status/ApiStatus';
+import { ApiStatus } from '@components/api-status/ApiStatus';
 
 export function App() {
   return (
