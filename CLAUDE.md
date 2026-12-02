@@ -71,6 +71,8 @@ bin/dev                       # API + front en local
 
 Si une commande de ce tableau n'existe pas encore, crée-la plutôt que de contourner.
 
+Ports locaux (choisis pour ne pas entrer en conflit avec les projets pro) : API **3100**, front **5180** (`strictPort`), PostgreSQL **5434**.
+
 ## Conventions
 
 - **Code, noms de fichiers, commits et commentaires en anglais** ; textes de l'interface en **français**.

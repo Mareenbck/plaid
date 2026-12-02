@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+mise install
+docker compose up -d --wait db
+(cd api && bundle install && bin/rails db:prepare db:seed)
+(cd web && npm ci)
+
+echo "Setup OK — lance bin/dev"
