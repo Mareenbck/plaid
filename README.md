@@ -37,6 +37,8 @@ bin/dev     # API + front
 
 | Action      | Commande                          |
 | ----------- | --------------------------------- |
+| Tests API   | `cd api && bundle exec rspec`     |
 | Lint API    | `cd api && bundle exec rubocop`   |
+| Types GraphQL | `cd web && npm run codegen` (régénère `api/schema.graphql` puis `web/src/@types/graphql.d.ts`) |
 | Lint front  | `cd web && npm run lint`          |
 | Format front| `cd web && npm run format`        |
