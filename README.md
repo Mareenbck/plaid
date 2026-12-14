@@ -41,4 +41,14 @@ bin/dev     # API + front
 | Lint API    | `cd api && bundle exec rubocop`   |
 | Types GraphQL | `cd web && npm run codegen` (régénère `api/schema.graphql` puis `web/src/@types/graphql.d.ts`) |
 | Lint front  | `cd web && npm run lint`          |
-| Format front| `cd web && npm run format`        |
+| Tests front | `cd web && npm test`              |
+| Format front| `cd web && npm run format` (vérifier : `npm run format:check`) |
+
+## CI
+
+CircleCI (`.circleci/config.yml`) lance deux jobs sur chaque push :
+
+- **api** : RuboCop, puis RSpec sur PostgreSQL 17
+- **web** : ESLint, Prettier, types GraphQL à jour, Jest, build
+
+Une PR ne peut pas être mergée sur `main` si l'un des deux jobs échoue.

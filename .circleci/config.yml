@@ -1,0 +1,91 @@
+version: 2.1
+
+# Runs on every push to every branch, so each PR gets a status per job.
+# Keep image versions in sync with api/.ruby-version, .mise.toml and docker-compose.yml.
+
+jobs:
+  api:
+    docker:
+      - image: cimg/ruby:3.4.13
+        environment:
+          RAILS_ENV: test
+          BUNDLE_PATH: vendor/bundle
+          BUNDLE_DEPLOYMENT: "true"
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: plaid
+          DB_PASSWORD: plaid
+      - image: cimg/postgres:17.12
+        environment:
+          POSTGRES_USER: plaid
+          POSTGRES_PASSWORD: plaid
+    working_directory: ~/plaid/api
+    steps:
+      - checkout:
+          path: ~/plaid
+      - restore_cache:
+          keys:
+            - gems-v1-{{ checksum "Gemfile.lock" }}
+      - run:
+          name: Install gems
+          command: bundle install --jobs 4
+      - save_cache:
+          key: gems-v1-{{ checksum "Gemfile.lock" }}
+          paths:
+            - vendor/bundle
+      - run:
+          name: RuboCop
+          command: bundle exec rubocop
+      - run:
+          name: Wait for PostgreSQL
+          command: dockerize -wait tcp://localhost:5432 -timeout 1m
+      - run:
+          name: Prepare test database
+          command: bin/rails db:prepare
+      - run:
+          name: RSpec
+          command: bundle exec rspec
+
+  web:
+    docker:
+      - image: cimg/node:24.23.0
+    working_directory: ~/plaid/web
+    steps:
+      - checkout:
+          path: ~/plaid
+      - restore_cache:
+          keys:
+            - npm-v1-{{ checksum "package-lock.json" }}
+      - run:
+          name: Install packages
+          command: npm ci
+      - save_cache:
+          key: npm-v1-{{ checksum "package-lock.json" }}
+          paths:
+            - ~/.npm
+      - run:
+          name: ESLint
+          command: npm run lint
+      - run:
+          name: Prettier
+          command: npm run format:check
+      - run:
+          name: GraphQL types are up to date
+          command: |
+            npx graphql-codegen
+            git diff --exit-code -- src/graphql/generated.d.ts || {
+              echo "src/graphql/generated.d.ts is outdated: run 'cd web && npm run codegen' and commit the result."
+              exit 1
+            }
+      - run:
+          name: Jest
+          command: npm test -- --ci
+      - run:
+          name: Build (type-check + Vite)
+          command: npm run build
+
+workflows:
+  ci:
+    jobs:
+      - api
+      - web
