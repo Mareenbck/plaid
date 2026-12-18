@@ -1,11 +1,11 @@
 Rails.application.routes.draw do
   post "/graphql", to: "graphql#execute"
-  # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
-  # Can be used by load balancers and uptime monitors to verify that the app is live.
+  # Used by Kamal's proxy to know when a new version is ready.
   get "up" => "rails/health#show", as: :rails_health_check
 
-  # Defines the root path route ("/")
-  # root "posts#index"
+  # Front-end (production): every other HTML page is the single-page app.
+  root "spa#index"
+  get "*path", to: "spa#index", constraints: ->(request) { request.format.html? }
 end

@@ -88,20 +88,19 @@ test:
 # for a full overview on how database connection configuration can be specified.
 #
 production:
+  # Host, port, user and password come from DB_* variables set in config/deploy.yml.
   primary: &primary_production
     <<: *default
-    database: api_production
-    username: api
-    password: <%= ENV["API_DATABASE_PASSWORD"] %>
+    database: plaid_production
   cache:
     <<: *primary_production
-    database: api_production_cache
+    database: plaid_production_cache
     migrations_paths: db/cache_migrate
   queue:
     <<: *primary_production
-    database: api_production_queue
+    database: plaid_production_queue
     migrations_paths: db/queue_migrate
   cable:
     <<: *primary_production
-    database: api_production_cable
+    database: plaid_production_cable
     migrations_paths: db/cable_migrate

@@ -52,3 +52,45 @@ CircleCI (`.circleci/config.yml`) lance deux jobs sur chaque push :
 - **web** : ESLint, Prettier, types GraphQL à jour, Jest, build
 
 Une PR ne peut pas être mergée sur `main` si l'un des deux jobs échoue.
+
+## Déploiement (Kamal)
+
+Une instance Scaleway **DEV1-S** (Amsterdam, x86) avec Rails, Solid Queue et PostgreSQL (accessoire Kamal), HTTPS automatique via Let's Encrypt. Le front est construit dans la même image Docker (`Dockerfile` à la racine) et servi par Rails.
+
+### Première mise en ligne
+
+1. Créer le serveur (Ubuntu, clé SSH ajoutée), puis un enregistrement DNS **A** du domaine vers son IP.
+2. Remplacer les `TODO` de `api/config/deploy.yml` (IP du serveur, deux fois). Le domaine est `plaidtime.fr` (DNS chez OVH).
+3. Créer un bucket privé Scaleway Object Storage (région `fr-par`, différente du serveur) et une clé d'API réservée aux sauvegardes.
+4. Ajouter les secrets dans les credentials : `cd api && bin/rails credentials:edit`
+
+   ```yaml
+   database:
+     password: <mot de passe long et aléatoire>
+   backup:
+     endpoint: https://s3.fr-par.scw.cloud
+     region: fr-par
+     bucket: <nom du bucket>
+     access_key_id: <clé>
+     secret_access_key: <secret>
+   ```
+
+5. `cd api && bin/kamal setup` (installe Docker sur le serveur, lance PostgreSQL, déploie).
+
+### Redéployer
+
+```bash
+cd api && bin/kamal deploy   # déploie le commit courant (committer avant)
+```
+
+Autres commandes : `bin/kamal logs`, `bin/kamal console`, `bin/kamal backup` (sauvegarde immédiate).
+
+### Sauvegardes
+
+`DatabaseBackupJob` tourne chaque nuit à 3 h (heure de Paris) : `pg_dump` de la base, envoi sur le bucket sous `postgres/`, suppression des sauvegardes de plus de 30 jours. Pour restaurer, télécharger un fichier `.dump` puis :
+
+```bash
+pg_restore --clean --no-owner -d plaid_production <fichier>.dump
+```
+
+`api/config/master.key` est indispensable pour déployer : la garder dans un gestionnaire de mots de passe.
