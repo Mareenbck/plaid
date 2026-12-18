@@ -1,0 +1,29 @@
+# Build context is the repo root (see Dockerfile). Keep it small and secret-free.
+
+# Git and tooling
+/.git/
+/.gitignore
+/.circleci/
+/.dockerignore
+/Dockerfile*
+/AGENTS.md
+
+# API: secrets, environment files, runtime data, local gems
+/api/.bundle
+/api/.env*
+/api/config/master.key
+/api/config/credentials/*.key
+/api/config/deploy*.yml
+/api/.kamal
+/api/log/*
+/api/tmp/*
+!/api/log/.keep
+!/api/tmp/.keep
+/api/storage/*
+!/api/storage/.keep
+/api/vendor/bundle
+/api/spec/
+
+# Web: dependencies and build output are recreated in the image
+/web/node_modules/
+/web/dist/
