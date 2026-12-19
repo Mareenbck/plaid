@@ -8,7 +8,7 @@ image: plaid
 
 servers:
   web:
-    - 51.15.126.135 # TODO: Scaleway instance public IPv4 (also in accessories.db.host)
+    - 51.15.126.135 # Scaleway instance public IPv4 (also in accessories.db.host)
 
 # kamal-proxy terminates HTTPS with a Let's Encrypt certificate and routes to the app.
 proxy:
@@ -54,7 +54,7 @@ accessories:
   # Reachable from the app as plaid-db on Kamal's Docker network; bound to localhost only on the host.
   db:
     image: postgres:17
-    host: 51.15.126.135 # TODO: same IP as servers.web
+    host: 51.15.126.135 # same IP as servers.web
     port: "127.0.0.1:5432:5432"
     env:
       clear:

@@ -62,7 +62,7 @@ Une instance Scaleway **DEV1-S** (Amsterdam, x86) avec Rails, Solid Queue et Pos
 1. Créer le serveur (Ubuntu, clé SSH ajoutée), puis un enregistrement DNS **A** du domaine vers son IP.
 2. Remplacer les `TODO` de `api/config/deploy.yml` (IP du serveur, deux fois). Le domaine est `plaidtime.fr` (DNS chez OVH).
 3. Créer un bucket privé Scaleway Object Storage (région `fr-par`, différente du serveur) et une clé d'API réservée aux sauvegardes.
-4. Ajouter les secrets dans les credentials : `cd api && bin/rails credentials:edit`
+4. Ajouter les secrets dans les credentials : `cd api && mise x -- bin/rails credentials:edit`
 
    ```yaml
    database:
@@ -73,14 +73,20 @@ Une instance Scaleway **DEV1-S** (Amsterdam, x86) avec Rails, Solid Queue et Pos
      bucket: <nom du bucket>
      access_key_id: <clé>
      secret_access_key: <secret>
+   tmdb:
+     read_access_token: <« API Read Access Token » TMDB>
+   omdb:
+     api_key: <clé OMDb, quota gratuit de 1 000 requêtes par jour>
    ```
 
-5. `cd api && bin/kamal setup` (installe Docker sur le serveur, lance PostgreSQL, déploie).
+   Ces clés ne vont jamais dans le code : on les lit avec `Rails.application.credentials.dig(:tmdb, :read_access_token)`.
+
+5. `cd api && mise x -- bin/kamal setup` (installe Docker sur le serveur, lance PostgreSQL, déploie).
 
 ### Redéployer
 
 ```bash
-cd api && bin/kamal deploy   # déploie le commit courant (committer avant)
+cd api && mise x -- bin/kamal deploy   # déploie le commit courant (committer avant)
 ```
 
 Autres commandes : `bin/kamal logs`, `bin/kamal console`, `bin/kamal backup` (sauvegarde immédiate).
