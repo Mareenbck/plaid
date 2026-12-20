@@ -16,4 +16,4 @@ export type TitlesQueryVariables = Exact<{
 }>;
 
 
-export type TitlesQuery = { __typename: 'Query', titles: { __typename: 'TitleConnection', edges: Array<{ __typename: 'TitleEdge', cursor: string, node: { __typename: 'Title', id: string, kind: TitleKind, title: string, releaseYear: number | null, posterUrl: string | null } }>, pageInfo: { __typename: 'PageInfo', hasNextPage: boolean, endCursor: string | null } } };
+export type TitlesQuery = { __typename: 'Query', titles: { __typename: 'TitleConnection', edges: Array<{ __typename: 'TitleEdge', cursor: string, node: { __typename: 'Title', id: string, kind: TitleKind, title: string, releaseYear: number | null, posterUrl: string | null, genres: Array<{ __typename: 'Genre', id: string, name: string }> } }>, pageInfo: { __typename: 'PageInfo', hasNextPage: boolean, endCursor: string | null } } };

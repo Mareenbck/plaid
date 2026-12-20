@@ -12,5 +12,6 @@ module Types
     field :release_year, Integer, description: "Release year (first air year for a series)."
     field :overview, String
     field :poster_url, String, description: "Poster image URL on the TMDB image CDN, null when there is none."
+    field :genres, [ Types::GenreType ], null: false, description: "Genres in TMDB order: the first one is the main genre."
   end
 end

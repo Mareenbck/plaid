@@ -50,6 +50,11 @@ group :development, :test do
   gem "rspec-rails", "~> 8.1"
 end
 
+group :test do
+  # Blocks real HTTP calls in specs and stubs external APIs (TMDB, OMDb) [https://github.com/bblimke/webmock]
+  gem "webmock", require: false
+end
+
 gem "graphql", "~> 2.6"
 
 gem "aws-sdk-s3", "~> 1.247", require: false

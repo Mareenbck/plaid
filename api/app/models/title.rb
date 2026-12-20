@@ -5,6 +5,11 @@ class Title < ApplicationRecord
 
   enum :kind, { movie: "movie", series: "series" }, validate: true
 
+  has_many :title_genres, -> { order(:position) }, dependent: :delete_all, inverse_of: :title
+  has_many :genres, through: :title_genres
+  has_many :title_keywords, dependent: :delete_all
+  has_many :keywords, through: :title_keywords
+
   validates :tmdb_id, presence: true, numericality: { only_integer: true, greater_than: 0 },
     uniqueness: { scope: :kind }
   validates :title, presence: true

@@ -3,11 +3,14 @@ import type { CatalogTitle } from '@graphql/titles/titles.types';
 import { KIND_LABELS } from '../../catalog.constants';
 import styles from './TitleCard.module.css';
 
+// More would not fit on a card: the first genres are the main ones (TMDB order).
+const MAX_GENRES = 3;
+
 type TitleCardProps = {
   title: CatalogTitle;
 };
 
-export function TitleCard({ title: { title, kind, releaseYear, posterUrl } }: TitleCardProps) {
+export function TitleCard({ title: { title, kind, releaseYear, posterUrl, genres } }: TitleCardProps) {
   const details = [KIND_LABELS[kind], releaseYear].filter(Boolean).join(' · ');
 
   return (
@@ -24,6 +27,21 @@ export function TitleCard({ title: { title, kind, releaseYear, posterUrl } }: Ti
       )}
       <h2 className={styles.title}>{title}</h2>
       <p className={styles.details}>{details}</p>
+      {genres.length > 0 && (
+        <ul
+          className={styles.genres}
+          aria-label="Genres"
+        >
+          {genres.slice(0, MAX_GENRES).map(({ id, name }) => (
+            <li
+              key={id}
+              className={styles.genre}
+            >
+              {name}
+            </li>
+          ))}
+        </ul>
+      )}
     </article>
   );
 }

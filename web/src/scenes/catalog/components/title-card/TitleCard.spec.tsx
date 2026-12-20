@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 
-import { buildTitle } from '@graphql/titles/titles.mocks';
+import { buildGenre, buildTitle } from '@graphql/titles/titles.mocks';
 
 import { TitleCard } from './TitleCard';
 
@@ -36,5 +36,34 @@ describe('TitleCard', () => {
 
     expect(screen.getByRole('img', { name: "Pas d'affiche pour Inédit" })).toBeInTheDocument();
     expect(screen.queryByRole('img', { name: 'Affiche de Inédit' })).not.toBeInTheDocument();
+  });
+
+  describe('genres', () => {
+    it('shows the genres in the order given by the API', () => {
+      const genres = [buildGenre('35', 'Comédie'), buildGenre('18', 'Drame')];
+      render(<TitleCard title={buildTitle({ id: '1', title: 'Friends', genres })} />);
+
+      const items = within(screen.getByRole('list', { name: 'Genres' })).getAllByRole('listitem');
+      expect(items.map((item) => item.textContent)).toEqual(['Comédie', 'Drame']);
+    });
+
+    it('shows at most the first 3 genres', () => {
+      const genres = [
+        buildGenre('28', 'Action'),
+        buildGenre('12', 'Aventure'),
+        buildGenre('878', 'Science-Fiction'),
+        buildGenre('53', 'Thriller'),
+      ];
+      render(<TitleCard title={buildTitle({ id: '1', title: 'Dune', genres })} />);
+
+      expect(within(screen.getByRole('list', { name: 'Genres' })).getAllByRole('listitem')).toHaveLength(3);
+      expect(screen.queryByText('Thriller')).not.toBeInTheDocument();
+    });
+
+    it('shows no genre list when the title has none', () => {
+      render(<TitleCard title={buildTitle({ id: '1', title: 'Inédit', genres: [] })} />);
+
+      expect(screen.queryByRole('list', { name: 'Genres' })).not.toBeInTheDocument();
+    });
   });
 });

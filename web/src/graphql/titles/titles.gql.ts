@@ -11,6 +11,10 @@ export const TITLES_QUERY = gql`
           title
           releaseYear
           posterUrl
+          genres {
+            id
+            name
+          }
         }
       }
       pageInfo {
