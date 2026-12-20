@@ -18,5 +18,7 @@ export default {
   moduleNameMapper: {
     '^@components/(.*)$': '<rootDir>/src/components/$1',
     '^@graphql/(.*)$': '<rootDir>/src/graphql/$1',
+    '^@scenes/(.*)$': '<rootDir>/src/scenes/$1',
+    '\\.module\\.css$': '<rootDir>/src/test/styleMock.cjs',
   },
 };

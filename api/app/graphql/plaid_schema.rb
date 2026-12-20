@@ -15,6 +15,10 @@ class PlaidSchema < GraphQL::Schema
 
   # Limit the depth and size of incoming queries:
   max_depth(15)
+
+  # Connections (e.g. `titles`) return 20 items by default and never more than 50.
+  default_page_size(20)
+  default_max_page_size(50)
   max_query_string_tokens(5000)
 
   # Stop validating when it encounters this many errors:
