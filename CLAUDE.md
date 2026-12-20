@@ -106,7 +106,9 @@ Ports locaux (choisis pour ne pas entrer en conflit avec les projets pro) : API 
 
 - Chaque source est ramenée sur 0-100.
 - **Moyenne bayésienne** pour les titres avec peu d'avis : `(v / (v + m)) × R + (m / (v + m)) × C`, où R est la note du titre, v son nombre de votes, C la moyenne du catalogue et m un seuil de votes.
+- **m par source et par type** (film, série) : 25ᵉ percentile des votes du catalogue, recalculé chaque nuit (spike 1.0).
 - Si une source manque, son poids est réparti sur les autres et un **indice de confiance** est enregistré.
+- **Séries** : une note par série, pas par saison. OMDb ne fournit ni Rotten Tomatoes ni Metacritic pour les séries (spike 1.0) : leurs 25 % de critiques passent sur les notes spectateurs (60 % au total), **sans baisser l'indice de confiance**.
 - Un titre sans aucune note reçoit la moyenne du catalogue C.
 
 ### Notes de l'utilisateur
