@@ -19,7 +19,8 @@
     /* Path aliases (keep in sync with resolve.alias in vite.config.ts) */
     "paths": {
       "@components/*": ["./src/components/*"],
-      "@graphql/*": ["./src/graphql/*"]
+      "@graphql/*": ["./src/graphql/*"],
+      "@scenes/*": ["./src/scenes/*"]
     },
 
     /* Linting */
@@ -30,5 +31,12 @@
     "noFallthroughCasesInSwitch": true
   },
   "include": ["src"],
-  "exclude": ["src/**/*.spec.ts", "src/**/*.spec.tsx", "src/**/*.mocks.ts", "src/setupTests.ts", "src/testUtils.tsx"]
+  "exclude": [
+    "src/**/*.spec.ts",
+    "src/**/*.spec.tsx",
+    "src/**/*.mocks.ts",
+    "src/setupTests.ts",
+    "src/testUtils.tsx",
+    "src/test"
+  ]
 }

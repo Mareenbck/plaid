@@ -1,6 +1,136 @@
+"""
+Information about pagination in a connection.
+"""
+type PageInfo {
+  """
+  When paginating forwards, the cursor to continue.
+  """
+  endCursor: String
+
+  """
+  When paginating forwards, are there more items?
+  """
+  hasNextPage: Boolean!
+
+  """
+  When paginating backwards, are there more items?
+  """
+  hasPreviousPage: Boolean!
+
+  """
+  When paginating backwards, the cursor to continue.
+  """
+  startCursor: String
+}
+
 type Query {
   """
   Health check returning "pong", used to verify the API is reachable.
   """
   ping: String!
+
+  """
+  Catalogue titles, most popular first.
+  """
+  titles(
+    """
+    Returns the elements in the list that come after the specified cursor.
+    """
+    after: String
+
+    """
+    Returns the elements in the list that come before the specified cursor.
+    """
+    before: String
+
+    """
+    Returns the first _n_ elements from the list.
+    """
+    first: Int
+
+    """
+    Only films or only series.
+    """
+    kind: TitleKind
+
+    """
+    Returns the last _n_ elements from the list.
+    """
+    last: Int
+  ): TitleConnection!
+}
+
+"""
+A film or a series available in France.
+"""
+type Title {
+  id: ID!
+  kind: TitleKind!
+  originalTitle: String
+  overview: String
+
+  """
+  Poster image URL on the TMDB image CDN, null when there is none.
+  """
+  posterUrl: String
+
+  """
+  Release year (first air year for a series).
+  """
+  releaseYear: Int
+
+  """
+  Title in French when TMDB has one.
+  """
+  title: String!
+}
+
+"""
+The connection type for Title.
+"""
+type TitleConnection {
+  """
+  A list of edges.
+  """
+  edges: [TitleEdge!]!
+
+  """
+  A list of nodes.
+  """
+  nodes: [Title!]!
+
+  """
+  Information to aid in pagination.
+  """
+  pageInfo: PageInfo!
+}
+
+"""
+An edge in a connection.
+"""
+type TitleEdge {
+  """
+  A cursor for use in pagination.
+  """
+  cursor: String!
+
+  """
+  The item at the end of the edge.
+  """
+  node: Title!
+}
+
+"""
+Whether a title is a film or a series.
+"""
+enum TitleKind {
+  """
+  A film.
+  """
+  MOVIE
+
+  """
+  A series (rated as a whole, not per season).
+  """
+  SERIES
 }

@@ -15,6 +15,7 @@ export default defineConfig({
     alias: {
       '@components': fileURLToPath(new URL('./src/components', import.meta.url)),
       '@graphql': fileURLToPath(new URL('./src/graphql', import.meta.url)),
+      '@scenes': fileURLToPath(new URL('./src/scenes', import.meta.url)),
     },
   },
   server: {
