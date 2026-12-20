@@ -17,3 +17,8 @@ production:
   database_backup:
     class: DatabaseBackupJob
     schedule: every day at 3am Europe/Paris
+
+  # After the backup, so a sync gone wrong can be rolled back to the previous night.
+  sync_tmdb:
+    class: SyncTmdbJob
+    schedule: every day at 4am Europe/Paris

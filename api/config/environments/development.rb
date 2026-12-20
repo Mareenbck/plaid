@@ -58,6 +58,10 @@ Rails.application.configure do
     current_dataloader_source: -> { GraphQL::Current.dataloader_source_class }
   ]
 
+  # Jobs run with Solid Queue, as in production; `bin/dev` starts the worker (`bin/jobs`).
+  config.active_job.queue_adapter = :solid_queue
+  config.solid_queue.connects_to = { database: { writing: :queue } }
+
   # Highlight code that enqueued background job in logs.
   config.active_job.verbose_enqueue_logs = true
 

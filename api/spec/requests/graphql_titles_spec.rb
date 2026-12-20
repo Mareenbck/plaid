@@ -5,7 +5,7 @@ RSpec.describe "GraphQL titles query", type: :request do
     <<~GRAPHQL
       query Titles($kind: TitleKind, $first: Int, $after: String) {
         titles(kind: $kind, first: $first, after: $after) {
-          edges { cursor node { id kind title originalTitle releaseYear overview posterUrl } }
+          edges { cursor node { id kind title originalTitle releaseYear overview posterUrl genres { name } } }
           pageInfo { hasNextPage endCursor }
         }
       }
@@ -29,7 +29,7 @@ RSpec.describe "GraphQL titles query", type: :request do
 
       node = fetch_titles.dig("data", "titles", "edges", 0, "node")
 
-      expect(node).to eq(
+      expect(node.except("genres")).to eq(
         "id" => title.id.to_s, "kind" => "SERIES", "title" => "Friends", "originalTitle" => "Friends",
         "releaseYear" => 1994, "overview" => "Six amis à New York.", "posterUrl" => "https://image.tmdb.org/t/p/w342/friends.jpg"
       )
@@ -41,6 +41,26 @@ RSpec.describe "GraphQL titles query", type: :request do
       node = fetch_titles.dig("data", "titles", "edges", 0, "node")
 
       expect(node.values_at("posterUrl", "releaseYear", "overview")).to eq([ nil, nil, nil ])
+    end
+  end
+
+  describe "genres" do
+    it "lists the genres of each title in TMDB order" do
+      title = create_title(title: "Friends")
+      comedy = Genre.create!(tmdb_id: 35, name: "Comédie")
+      drama = Genre.create!(tmdb_id: 18, name: "Drame")
+      TitleGenre.create!(title: title, genre: drama, position: 1)
+      TitleGenre.create!(title: title, genre: comedy, position: 0)
+
+      node = fetch_titles.dig("data", "titles", "edges", 0, "node")
+
+      expect(node["genres"]).to eq([ { "name" => "Comédie" }, { "name" => "Drame" } ])
+    end
+
+    it "returns an empty list for a title without genres" do
+      create_title
+
+      expect(fetch_titles.dig("data", "titles", "edges", 0, "node", "genres")).to eq([])
     end
   end
 

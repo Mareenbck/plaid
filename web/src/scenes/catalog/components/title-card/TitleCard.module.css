@@ -39,3 +39,21 @@
   font-size: 0.875rem;
   color: var(--color-text-secondary);
 }
+
+.genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.genre {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--color-highlight);
+  color: var(--color-text);
+  font-size: 0.75rem;
+  font-weight: 500;
+}

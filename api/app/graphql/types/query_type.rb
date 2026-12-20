@@ -15,7 +15,7 @@ module Types
     end
 
     def titles(kind: nil)
-      scope = Title.by_popularity
+      scope = Title.by_popularity.includes(:genres)
       kind ? scope.where(kind: kind) : scope
     end
   end

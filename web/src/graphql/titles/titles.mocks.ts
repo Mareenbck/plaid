@@ -6,6 +6,10 @@ import type { TitleKind, TitlesQuery, TitlesQueryVariables } from '@graphql/gene
 import { TITLES_QUERY } from '@graphql/titles/titles.gql';
 import type { CatalogTitle } from '@graphql/titles/titles.types';
 
+export function buildGenre(id: string, name: string): CatalogTitle['genres'][number] {
+  return { __typename: 'Genre', id, name };
+}
+
 type TitlesMockOptions = {
   kind?: TitleKind;
   after?: string;
@@ -19,6 +23,7 @@ export function buildTitle(overrides: Partial<CatalogTitle> & Pick<CatalogTitle,
     kind: 'MOVIE',
     releaseYear: 2020,
     posterUrl: `https://image.tmdb.org/t/p/w342/${overrides.id}.jpg`,
+    genres: [],
     ...overrides,
   };
 }

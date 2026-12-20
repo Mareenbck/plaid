@@ -1,0 +1,66 @@
+{
+  "id": 1668,
+  "name": "Friends",
+  "original_name": "Friends",
+  "first_air_date": "1994-09-22",
+  "overview": "Les péripéties de 6 jeunes newyorkais liés par une profonde amitié. Entre amour, travail, famille, ils partagent leurs bonheurs et leurs soucis au Central Perk, leur café favori...",
+  "poster_path": "/2koX1xLkpTQM4IZebYvKysFW1Nh.jpg",
+  "popularity": 136.7275,
+  "vote_count": 9712,
+  "vote_average": 8.401,
+  "genres": [
+    {
+      "id": 35,
+      "name": "Comédie"
+    }
+  ],
+  "number_of_seasons": 10,
+  "external_ids": {
+    "imdb_id": "tt0108778"
+  },
+  "keywords": {
+    "results": [
+      {
+        "name": "new york city",
+        "id": 242
+      },
+      {
+        "name": "roommates",
+        "id": 1253
+      },
+      {
+        "name": "friendship",
+        "id": 6054
+      }
+    ]
+  },
+  "watch/providers": {
+    "results": {
+      "FR": {
+        "link": "https://www.themoviedb.org/tv/1668-friends/watch?locale=FR",
+        "flatrate": [
+          {
+            "provider_id": 8,
+            "provider_name": "Netflix",
+            "logo_path": "/rK1KljqmbvO9HQa1PBFLILWah72.png",
+            "display_priority": 0
+          },
+          {
+            "provider_id": 1967,
+            "provider_name": "Molotov TV",
+            "logo_path": "/g8P4BJ2Wrya0VkbGUxBoUqpXtSs.png",
+            "display_priority": 33
+          }
+        ],
+        "ads": [
+          {
+            "provider_id": 1754,
+            "provider_name": "TF1+",
+            "logo_path": "/j5w5U61YwOM6Adiaa5zuEVqrpP8.png",
+            "display_priority": 49
+          }
+        ]
+      }
+    }
+  }
+}

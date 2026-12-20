@@ -1,4 +1,12 @@
 """
+A TMDB genre, named in French.
+"""
+type Genre {
+  id: ID!
+  name: String!
+}
+
+"""
 Information about pagination in a connection.
 """
 type PageInfo {
@@ -64,6 +72,10 @@ type Query {
 A film or a series available in France.
 """
 type Title {
+  """
+  Genres in TMDB order: the first one is the main genre.
+  """
+  genres: [Genre!]!
   id: ID!
   kind: TitleKind!
   originalTitle: String

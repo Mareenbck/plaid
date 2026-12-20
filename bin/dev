@@ -5,5 +5,6 @@ cd "$(dirname "$0")/.."
 docker compose up -d --wait db
 trap 'kill 0' EXIT
 (cd api && bin/rails server -p 3100) &
+(cd api && bin/jobs) &
 (cd web && npm run dev) &
 wait

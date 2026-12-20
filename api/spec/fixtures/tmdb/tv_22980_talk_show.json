@@ -1,0 +1,56 @@
+{
+  "id": 22980,
+  "name": "Watch What Happens Live with Andy Cohen",
+  "original_name": "Watch What Happens Live with Andy Cohen",
+  "first_air_date": "2009-07-16",
+  "overview": "Andy Cohen, directeur du réseau Bravo, discute de sujets liés à la culture pop avec des célébrités et des personnalités de téléréalité.",
+  "poster_path": "/onSD9UXfJwrMXWhq7UY7hGF2S1h.jpg",
+  "popularity": 600.6732,
+  "vote_count": 105,
+  "vote_average": 4.886,
+  "genres": [
+    {
+      "id": 10767,
+      "name": "Talk"
+    },
+    {
+      "id": 35,
+      "name": "Comédie"
+    }
+  ],
+  "number_of_seasons": 24,
+  "external_ids": {
+    "imdb_id": "tt2057880"
+  },
+  "keywords": {
+    "results": [
+      {
+        "name": "pop culture",
+        "id": 1740
+      },
+      {
+        "name": "talk show",
+        "id": 3741
+      },
+      {
+        "name": "live",
+        "id": 10610
+      }
+    ]
+  },
+  "watch/providers": {
+    "results": {
+      "FR": {
+        "link": "https://www.themoviedb.org/tv/22980-watch-what-happens-live-with-andy-cohen/watch?locale=FR",
+        "flatrate": [
+          {
+            "provider_id": 296,
+            "provider_name": "Hayu Amazon Channel",
+            "logo_path": "/7j9bf0UmdxxmZtPsLggYLnGqrqS.png",
+            "display_priority": 43
+          }
+        ]
+      }
+    }
+  }
+}
