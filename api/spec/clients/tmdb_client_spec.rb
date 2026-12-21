@@ -35,6 +35,14 @@ RSpec.describe TmdbClient do
     end
   end
 
+  describe "#genres" do
+    it "returns the official French genre list of a kind" do
+      stub_tmdb("/genre/tv/list", query: { language: "fr-FR" }, body: tmdb_fixture("genres_tv"))
+
+      expect(client.genres("tv")).to include({ "id" => 10768, "name" => "War & Politics" })
+    end
+  end
+
   describe "errors" do
     it "raises an authentication error on 401, without retrying" do
       request = stub_tmdb("/movie/603", status: 401)

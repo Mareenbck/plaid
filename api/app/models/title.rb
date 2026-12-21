@@ -2,6 +2,7 @@
 class Title < ApplicationRecord
   POSTER_BASE_URL = "https://image.tmdb.org/t/p/".freeze
   POSTER_SIZE = "w342".freeze
+  IMDB_ID_FORMAT = /\Att\d+\z/
 
   enum :kind, { movie: "movie", series: "series" }, validate: true
 
@@ -13,7 +14,7 @@ class Title < ApplicationRecord
   validates :tmdb_id, presence: true, numericality: { only_integer: true, greater_than: 0 },
     uniqueness: { scope: :kind }
   validates :title, presence: true
-  validates :imdb_id, format: { with: /\Att\d+\z/ }, allow_nil: true
+  validates :imdb_id, format: { with: IMDB_ID_FORMAT }, allow_nil: true
 
   # Most popular first; the id breaks ties so pagination stays stable.
   scope :by_popularity, -> { order(popularity: :desc, id: :asc) }

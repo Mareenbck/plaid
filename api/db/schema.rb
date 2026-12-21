@@ -17,6 +17,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_141341) do
   create_table "genres", force: :cascade do |t|
     t.integer "tmdb_id", null: false
     t.string "name", null: false
+    t.string "kinds", default: [], null: false, array: true
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["tmdb_id"], name: "index_genres_on_tmdb_id", unique: true
@@ -64,7 +65,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_141341) do
     t.index ["imdb_id"], name: "index_titles_on_imdb_id"
     t.index ["kind", "popularity"], name: "index_titles_on_kind_and_popularity"
     t.index ["tmdb_id", "kind"], name: "index_titles_on_tmdb_id_and_kind", unique: true
-    t.check_constraint "kind::text = ANY (ARRAY['movie'::character varying::text, 'series'::character varying::text])", name: "titles_kind_check"
+    t.check_constraint "kind::text = ANY (ARRAY['movie'::character varying, 'series'::character varying]::text[])", name: "titles_kind_check"
   end
 
   add_foreign_key "title_genres", "genres"
