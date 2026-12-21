@@ -44,6 +44,11 @@ class TmdbClient
     get("/discover/#{kind}", params)
   end
 
+  # The official genre list of a kind, named in French.
+  def genres(kind)
+    get("/genre/#{kind}/list").fetch("genres")
+  end
+
   # One call per title: details, IMDb id, keywords and watch providers.
   def details(kind, tmdb_id)
     get("/#{kind}/#{tmdb_id}", append_to_response: "external_ids,keywords,watch/providers")

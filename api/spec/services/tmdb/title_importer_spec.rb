@@ -101,6 +101,30 @@ RSpec.describe Tmdb::TitleImporter do
       expect(Title.pluck(:imdb_id)).to eq([ nil, nil ])
     end
 
+    it "logs a malformed IMDb id, since the title will get no OMDb ratings" do
+      allow(Rails.logger).to receive(:warn)
+
+      importer.call("movie", matrix.merge("external_ids" => { "imdb_id" => "0133093" }))
+
+      expect(Rails.logger).to have_received(:warn).with(/603: malformed IMDb id "0133093" dropped/)
+    end
+
+    it "does not log a missing IMDb id" do
+      allow(Rails.logger).to receive(:warn)
+
+      importer.call("movie", matrix.merge("external_ids" => { "imdb_id" => nil }))
+
+      expect(Rails.logger).not_to have_received(:warn)
+    end
+
+    it "creates a genre it did not know yet without kinds, and leaves the kinds of a known genre alone" do
+      Genre.create!(tmdb_id: 28, name: "Action", kinds: [ "movie" ])
+
+      importer.call("movie", matrix.merge("genres" => [ { "id" => 28, "name" => "Action" }, { "id" => 1, "name" => "Nouveau" } ]))
+
+      expect(Genre.order(:tmdb_id).pluck(:tmdb_id, :kinds)).to eq([ [ 1, [] ], [ 28, [ "movie" ] ] ])
+    end
+
     it "imports a title without genres or keywords" do
       importer.call("movie", matrix.except("genres", "keywords"))
 

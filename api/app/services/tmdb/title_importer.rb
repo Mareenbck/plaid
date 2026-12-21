@@ -2,8 +2,6 @@ module Tmdb
   # Turns a TMDB details response (with external_ids and keywords appended) into a Title with its genres and keywords.
   # Idempotent: a title is found by (tmdb_id, kind) and updated in place.
   class TitleImporter
-    IMDB_ID_FORMAT = /\Att\d+\z/
-
     # `kind` is ours: "movie" or "series". Returns :created or :updated.
     def call(kind, details, synced_at: Time.current)
       Title.transaction do
@@ -34,9 +32,13 @@ module Tmdb
     end
 
     # TMDB sometimes sends "" or a malformed id: better no IMDb id than a title that cannot be saved.
+    # A malformed one is logged, since a title without IMDb id gets no OMDb ratings.
     def imdb_id(details)
       value = details.dig("external_ids", "imdb_id")
-      value if value.is_a?(String) && value.match?(IMDB_ID_FORMAT)
+      return value if value.is_a?(String) && value.match?(Title::IMDB_ID_FORMAT)
+
+      Rails.logger.warn("[Tmdb::TitleImporter] #{details['id']}: malformed IMDb id #{value.inspect} dropped") if value.present?
+      nil
     end
 
     # Films list keywords under "keywords", series under "results".

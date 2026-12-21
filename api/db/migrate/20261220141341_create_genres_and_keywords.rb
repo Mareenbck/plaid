@@ -1,10 +1,12 @@
 class CreateGenresAndKeywords < ActiveRecord::Migration[8.1]
   def change
-    # TMDB genre ids are shared by films and series when the genre is the same (18 = Drame for both);
-    # series-only genres have their own ids (10759 = Action & Adventure).
+    # One row per TMDB genre: TMDB gives the same id to a genre shared by films and series (18 = Drame for both)
+    # and its own id to a kind-specific one (10759 = Action & Adventure, series only).
+    # `kinds` says which kinds TMDB offers the genre for, from its official genre lists.
     create_table :genres do |t|
       t.integer :tmdb_id, null: false, index: { unique: true }
       t.string :name, null: false
+      t.string :kinds, array: true, null: false, default: []
       t.timestamps
     end
 

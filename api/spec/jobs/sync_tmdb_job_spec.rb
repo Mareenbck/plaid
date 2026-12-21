@@ -11,6 +11,8 @@ RSpec.describe SyncTmdbJob do
     stub_tmdb("/trending/tv/week", body: tmdb_list)
     stub_tmdb("/discover/movie", body: tmdb_list)
     stub_tmdb("/discover/tv", body: tmdb_list)
+    stub_tmdb("/genre/movie/list", body: tmdb_fixture("genres_movie"))
+    stub_tmdb("/genre/tv/list", body: tmdb_fixture("genres_tv"))
   end
 
   def run_sync
@@ -39,7 +41,42 @@ RSpec.describe SyncTmdbJob do
 
       run_sync
 
-      expect(Rails.logger).to have_received(:info).with("[SyncTmdbJob] 2 created, 0 updated, 0 excluded, 0 failed")
+      expect(Rails.logger).to have_received(:info).with("[SyncTmdbJob] 27 genres, 2 created, 0 updated, 0 excluded, 0 failed")
+    end
+  end
+
+  describe "genres" do
+    it "stores TMDB's genre lists with the kinds each genre is offered for" do
+      run_sync
+
+      expect(Genre.find_by(tmdb_id: 28)).to have_attributes(name: "Action", kinds: [ "movie" ])
+      expect(Genre.find_by(tmdb_id: 10768)).to have_attributes(name: "War & Politics", kinds: [ "series" ])
+      expect(Genre.find_by(tmdb_id: 18)).to have_attributes(name: "Drame", kinds: %w[movie series])
+    end
+
+    it "knows the series genres before any series carries them" do
+      run_sync
+
+      expect(Title.count).to eq(0)
+      expect(Genre.for_kind("series").pluck(:name)).to include("War & Politics", "Action & Adventure")
+    end
+
+    it "keeps the kinds of a genre after importing a title that carries it" do
+      stub_tmdb("/trending/movie/week", body: tmdb_list(603))
+      stub_tmdb("/movie/603", body: matrix)
+
+      run_sync
+
+      expect(Genre.find_by(tmdb_id: 878)&.kinds).to eq([ "movie" ])
+      expect(Title.last.genres).to include(Genre.find_by(tmdb_id: 878))
+    end
+
+    it "fails the job without importing titles when a genre list cannot be fetched" do
+      stub_tmdb("/genre/tv/list", status: 503)
+      stub_tmdb("/trending/movie/week", body: tmdb_list(603))
+
+      expect { run_sync }.to raise_error(TmdbClient::Error, %r{/genre/tv/list})
+      expect(Title.count).to eq(0)
     end
   end
 
@@ -183,6 +220,83 @@ RSpec.describe SyncTmdbJob do
       stub_tmdb("/movie/603", status: 401)
 
       expect { run_sync }.to raise_error(TmdbClient::AuthenticationError)
+    end
+
+    context "when TMDB goes down in the middle of the sync" do
+      before do
+        allow(Rails.logger).to receive(:warn)
+        stub_tmdb("/trending/movie/week", body: tmdb_list(603, 1, 2, 3, 4, 5, 6, 7))
+        stub_tmdb("/movie/603", body: matrix)
+        stub_request(:get, %r{/movie/[1-7]\?}).to_return(status: 503)
+      end
+
+      it "fails the job after 5 titles failed in a row, keeping what was already imported" do
+        expect { run_sync }.to raise_error(SyncTmdbJob::TooManyFailures, /5 titles failed in a row.*1 created.*5 failed/)
+        expect(Title.pluck(:tmdb_id)).to eq([ 603 ])
+      end
+
+      it "stops calling TMDB instead of retrying every remaining title" do
+        expect { run_sync }.to raise_error(SyncTmdbJob::TooManyFailures)
+
+        expect(a_request(:get, %r{/movie/[67]\?})).not_to have_been_made
+        expect(a_request(:get, %r{/discover/tv})).not_to have_been_made
+      end
+    end
+
+    it "tolerates isolated failures as long as they are not 5 in a row" do
+      allow(Rails.logger).to receive(:warn)
+      stub_tmdb("/trending/movie/week", body: tmdb_list(1, 2, 3, 4, 603, 5, 6, 7, 8))
+      stub_request(:get, %r{/movie/[1-8]\?}).to_return(status: 404)
+      stub_tmdb("/movie/603", body: matrix)
+
+      expect(run_sync.to_h).to include(created: 1, failed: 8)
+    end
+
+    it "fails the job at once on an error that is not about one title, such as the database going away" do
+      stub_tmdb("/trending/movie/week", body: tmdb_list(603, 604))
+      stub_tmdb("/movie/603", body: matrix)
+      importer = instance_double(Tmdb::TitleImporter)
+      allow(Tmdb::TitleImporter).to receive(:new).and_return(importer)
+      allow(importer).to receive(:call).and_raise(ActiveRecord::ConnectionNotEstablished, "connection lost")
+
+      expect { run_sync }.to raise_error(ActiveRecord::ConnectionNotEstablished)
+      expect(a_request(:get, %r{/movie/604})).not_to have_been_made
+    end
+  end
+
+  describe "only one sync at a time" do
+    # Another process holding the lock, e.g. the nightly job while `tmdb:sync` is run by hand.
+    # A raw connection: in tests, the pool hands every caller the same one.
+    def with_lock_held_elsewhere
+      config = ActiveRecord::Base.connection_db_config.configuration_hash
+      other = PG.connect(host: config[:host], port: config[:port], user: config[:username], password: config[:password],
+                         dbname: config[:database], gssencmode: "disable")
+      other.exec("SELECT pg_advisory_lock(#{SyncTmdbJob::LOCK_ID})")
+      yield
+    ensure
+      other&.close
+    end
+
+    it "stops at once, without calling TMDB, when another sync is running" do
+      with_lock_held_elsewhere do
+        expect { run_sync }.to raise_error(SyncTmdbJob::AlreadyRunning, /already running/)
+      end
+
+      expect(a_request(:get, /themoviedb/)).not_to have_been_made
+    end
+
+    it "releases the lock at the end, so the next sync can run" do
+      run_sync
+
+      expect { run_sync }.not_to raise_error
+    end
+
+    it "releases the lock when the sync fails" do
+      stub_tmdb("/trending/movie/week", status: 401)
+      expect { run_sync }.to raise_error(TmdbClient::AuthenticationError)
+      stub_tmdb("/trending/movie/week", body: tmdb_list)
+
+      expect { run_sync }.not_to raise_error
     end
   end
 

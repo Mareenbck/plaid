@@ -1,10 +1,18 @@
 # Nightly catalogue sync from TMDB: weekly trends plus the most popular titles available in France
 # (subscription, free or with ads), imported with their genres, keywords and IMDb id.
 # Safe to run again: titles are updated in place. Run by hand with `bin/rails tmdb:sync`.
+#
+# Never two syncs at once: they would double the TMDB traffic and fight over the same titles' genres.
+# - Two enqueued jobs: Solid Queue keeps the second one waiting (limits_concurrency).
+# - Any other overlap, e.g. `tmdb:sync` (perform_now, outside Solid Queue) during the nightly job:
+#   a PostgreSQL advisory lock makes the second sync stop at once with AlreadyRunning.
 class SyncTmdbJob < ApplicationJob
   queue_as :default
-  # Never two syncs at once (a manual run during the nightly one): they would double the TMDB traffic for nothing.
   limits_concurrency to: 1, key: "sync_tmdb", duration: 3.hours
+
+  AlreadyRunning = Class.new(StandardError)
+  # Raised when TMDB or the import keeps failing: a general outage, not a few odd titles.
+  TooManyFailures = Class.new(StandardError)
 
   # Our kind => TMDB's.
   KINDS = { "movie" => "movie", "series" => "tv" }.freeze
@@ -15,21 +23,60 @@ class SyncTmdbJob < ApplicationJob
   INCLUDED_OFFERS = %w[flatrate free ads].freeze
   # News, Reality, Soap, Talk: shows that are not series (spike 1.0).
   EXCLUDED_GENRE_IDS = [ 10763, 10764, 10766, 10767 ].freeze
+  # A few titles may fail on their own; this many in a row means an outage, and the job fails instead of
+  # spending an hour retrying every remaining title and ending as a silent success.
+  MAX_CONSECUTIVE_FAILURES = 5
+  # Any constant integer: the key of the advisory lock, shared by every process on the database.
+  LOCK_ID = Zlib.crc32("sync_tmdb")
+  # Errors that only concern one title. Anything else (database down, unexpected bug) fails the job at once.
+  TITLE_ERRORS = [ TmdbClient::Error, ActiveRecord::RecordInvalid, KeyError ].freeze
 
   Result = Struct.new(:created, :updated, :excluded, :failed) do
     def to_s = "#{created} created, #{updated} updated, #{excluded} excluded, #{failed} failed"
   end
 
   def perform
-    result = Result.new(0, 0, 0, 0)
-    KINDS.each do |kind, tmdb_kind|
-      candidate_ids(tmdb_kind).each { |tmdb_id| result[sync_title(kind, tmdb_kind, tmdb_id)] += 1 }
+    with_lock do
+      genres = sync_genres
+      result = sync_titles
+      Rails.logger.info("[SyncTmdbJob] #{genres} genres, #{result}")
+      result
     end
-    Rails.logger.info("[SyncTmdbJob] #{result}")
-    result
   end
 
   private
+
+  # The lock belongs to a database session: hold the same connection for the whole sync, and release it even on failure.
+  def with_lock
+    ActiveRecord::Base.connection_pool.with_connection do |connection|
+      locked = connection.select_value("SELECT pg_try_advisory_lock(#{LOCK_ID})")
+      raise AlreadyRunning, "A TMDB sync is already running: wait for it to finish" unless locked
+
+      begin
+        yield
+      ensure
+        connection.select_value("SELECT pg_advisory_unlock(#{LOCK_ID})")
+      end
+    end
+  end
+
+  def sync_genres
+    Tmdb::GenreImporter.new.call(KINDS.transform_values { |tmdb_kind| client.genres(tmdb_kind) })
+  end
+
+  def sync_titles
+    result = Result.new(0, 0, 0, 0)
+    consecutive_failures = 0
+    KINDS.each do |kind, tmdb_kind|
+      candidate_ids(tmdb_kind).each do |tmdb_id|
+        outcome = sync_title(kind, tmdb_kind, tmdb_id)
+        result[outcome] += 1
+        consecutive_failures = outcome == :failed ? consecutive_failures + 1 : 0
+        raise TooManyFailures, "#{consecutive_failures} titles failed in a row, sync stopped: #{result}" if consecutive_failures >= MAX_CONSECUTIVE_FAILURES
+      end
+    end
+    result
+  end
 
   def client
     @client ||= TmdbClient.new
@@ -72,7 +119,7 @@ class SyncTmdbJob < ApplicationJob
     importer.call(kind, details)
   rescue TmdbClient::AuthenticationError
     raise
-  rescue TmdbClient::Error, ActiveRecord::ActiveRecordError, KeyError => error
+  rescue *TITLE_ERRORS => error
     Rails.logger.warn("[SyncTmdbJob] #{tmdb_kind} #{tmdb_id} skipped: #{error.class}: #{error.message}")
     :failed
   end
