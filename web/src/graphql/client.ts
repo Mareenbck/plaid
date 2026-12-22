@@ -7,8 +7,8 @@ export function createCache() {
     typePolicies: {
       Query: {
         fields: {
-          // "Voir plus" appends the next page; each kind (films, series, all) is its own list.
-          titles: relayStylePagination(['kind']),
+          // "Voir plus" appends the next page; each combination of filters is its own list.
+          titles: relayStylePagination(['kind', 'platformSlugs']),
         },
       },
     },

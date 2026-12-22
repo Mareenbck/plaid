@@ -1,7 +1,11 @@
 module Tmdb
-  # Turns a TMDB details response (with external_ids and keywords appended) into a Title with its genres and keywords.
-  # Idempotent: a title is found by (tmdb_id, kind) and updated in place.
+  # Turns a TMDB details response (with external_ids, keywords and watch/providers appended) into a Title with its
+  # genres, keywords and availabilities in France. Idempotent: a title is found by (tmdb_id, kind) and updated in place.
   class TitleImporter
+    def initialize(availability_sync: AvailabilitySync.new)
+      @availability_sync = availability_sync
+    end
+
     # `kind` is ours: "movie" or "series". Returns :created or :updated.
     def call(kind, details, synced_at: Time.current)
       Title.transaction do
@@ -11,6 +15,7 @@ module Tmdb
         title.save!
         replace_genres(title, details.fetch("genres", []))
         replace_keywords(title, keyword_entries(details))
+        @availability_sync.call(title, details, synced_on: synced_at.to_date)
         status
       end
     end

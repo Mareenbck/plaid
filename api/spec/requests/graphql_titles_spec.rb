@@ -3,9 +3,15 @@ require "rails_helper"
 RSpec.describe "GraphQL titles query", type: :request do
   let(:query) do
     <<~GRAPHQL
-      query Titles($kind: TitleKind, $first: Int, $after: String) {
-        titles(kind: $kind, first: $first, after: $after) {
-          edges { cursor node { id kind title originalTitle releaseYear overview posterUrl genres { name } } }
+      query Titles($kind: TitleKind, $platformSlugs: [String!], $first: Int, $after: String) {
+        titles(kind: $kind, platformSlugs: $platformSlugs, first: $first, after: $after) {
+          edges {
+            cursor
+            node {
+              id kind title originalTitle releaseYear overview posterUrl genres { name }
+              availabilities { platform { id name logoUrl } offerTypes included availableFrom }
+            }
+          }
           pageInfo { hasNextPage endCursor }
         }
       }
@@ -29,7 +35,7 @@ RSpec.describe "GraphQL titles query", type: :request do
 
       node = fetch_titles.dig("data", "titles", "edges", 0, "node")
 
-      expect(node.except("genres")).to eq(
+      expect(node.except("genres", "availabilities")).to eq(
         "id" => title.id.to_s, "kind" => "SERIES", "title" => "Friends", "originalTitle" => "Friends",
         "releaseYear" => 1994, "overview" => "Six amis à New York.", "posterUrl" => "https://image.tmdb.org/t/p/w342/friends.jpg"
       )
@@ -61,6 +67,85 @@ RSpec.describe "GraphQL titles query", type: :request do
       create_title
 
       expect(fetch_titles.dig("data", "titles", "edges", 0, "node", "genres")).to eq([])
+    end
+  end
+
+  describe "availabilities" do
+    let(:netflix) { create_platform(8, "Netflix", logo_path: "/netflix.jpg", display_priority: 0) }
+    let(:netflix_ads) { create_platform(1796, "Netflix Standard with Ads", main_platform: netflix) }
+    let(:store) { create_platform(2, "Apple TV Store", display_priority: 1) }
+
+    it "shows each main platform once, with its offers, included ones first" do
+      title = create_title
+      make_available(title, store, offer_type: "buy")
+      make_available(title, store, offer_type: "rent")
+      make_available(title, netflix_ads, from: Date.new(2026, 12, 3))
+      make_available(title, netflix, from: Date.new(2026, 12, 5))
+
+      node = fetch_titles.dig("data", "titles", "edges", 0, "node")
+
+      expect(node["availabilities"]).to eq([
+        { "platform" => { "id" => netflix.id.to_s, "name" => "Netflix", "logoUrl" => "https://image.tmdb.org/t/p/w92/netflix.jpg" },
+          "offerTypes" => [ "SUBSCRIPTION" ], "included" => true, "availableFrom" => "2026-12-03" },
+        { "platform" => { "id" => store.id.to_s, "name" => "Apple TV Store", "logoUrl" => nil },
+          "offerTypes" => %w[RENT BUY], "included" => false, "availableFrom" => "2026-12-01" }
+      ])
+    end
+
+    it "leaves out the platforms the title has left" do
+      make_available(create_title, netflix, until_date: Date.new(2026, 12, 20))
+
+      expect(fetch_titles.dig("data", "titles", "edges", 0, "node", "availabilities")).to eq([])
+    end
+
+    it "loads the platforms of a whole page in a fixed number of queries" do
+      3.times { make_available(create_title, netflix_ads) }
+      queries = count_queries { fetch_titles }
+      7.times { make_available(create_title, netflix_ads) }
+
+      expect(count_queries { fetch_titles }).to eq(queries)
+    end
+  end
+
+  describe "filter by platform" do
+    let(:netflix) { create_platform(8, "Netflix") }
+    let(:canal) { create_platform(381, "Canal+") }
+    let(:hbo) { create_platform(1899, "HBO Max") }
+
+    before do
+      make_available(create_title(title: "Friends", popularity: 3, kind: "series"), netflix)
+      make_available(create_title(title: "Dune", popularity: 2, kind: "movie"), canal)
+      make_available(create_title(title: "Matrix", popularity: 1, kind: "movie"),
+        create_platform(1825, "HBO Max Amazon Channel", main_platform: hbo))
+      create_title(title: "Nulle part", popularity: 0)
+    end
+
+    it "returns only the titles included on Canal+" do
+      expect(titles_of(fetch_titles(platformSlugs: [ "canal-plus" ]))).to eq([ "Dune" ])
+    end
+
+    it "returns the titles of any of the chosen platforms, most popular first" do
+      expect(titles_of(fetch_titles(platformSlugs: %w[canal-plus netflix]))).to eq(%w[Friends Dune])
+    end
+
+    it "includes the titles of the variants: a title only on HBO Max Amazon Channel is on HBO Max" do
+      expect(titles_of(fetch_titles(platformSlugs: [ "hbo-max" ]))).to eq([ "Matrix" ])
+    end
+
+    it "combines with the kind filter" do
+      expect(titles_of(fetch_titles(kind: "MOVIE", platformSlugs: %w[netflix hbo-max]))).to eq([ "Matrix" ])
+    end
+
+    it "returns every title with an empty list" do
+      expect(titles_of(fetch_titles(platformSlugs: [])).size).to eq(4)
+    end
+
+    it "returns nothing for an unknown platform" do
+      expect(titles_of(fetch_titles(platformSlugs: [ "unknown", "0" ]))).to eq([])
+    end
+
+    it "does not filter on a variant's slug: only main platforms are offered" do
+      expect(titles_of(fetch_titles(platformSlugs: [ "hbo-max-amazon-channel" ]))).to eq([])
     end
   end
 

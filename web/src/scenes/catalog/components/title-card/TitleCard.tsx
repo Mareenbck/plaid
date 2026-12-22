@@ -1,16 +1,18 @@
-import type { CatalogTitle } from '@graphql/titles/titles.types';
+import type { CatalogTitle, TitleAvailability } from '@graphql/titles/titles.types';
 
 import { KIND_LABELS } from '../../catalog.constants';
 import styles from './TitleCard.module.css';
 
 // More would not fit on a card: the first genres are the main ones (TMDB order).
 const MAX_GENRES = 3;
+// Same for the platforms, which come in TMDB's order for France.
+const MAX_PLATFORMS = 4;
 
 type TitleCardProps = {
   title: CatalogTitle;
 };
 
-export function TitleCard({ title: { title, kind, releaseYear, posterUrl, genres } }: TitleCardProps) {
+export function TitleCard({ title: { title, kind, releaseYear, posterUrl, genres, availabilities } }: TitleCardProps) {
   const details = [KIND_LABELS[kind], releaseYear].filter(Boolean).join(' · ');
 
   return (
@@ -42,7 +44,50 @@ export function TitleCard({ title: { title, kind, releaseYear, posterUrl, genres
           ))}
         </ul>
       )}
+      <WhereToWatch availabilities={availabilities} />
     </article>
+  );
+}
+
+// Plaid is about what is included in a subscription, free or with ads: those platforms get a logo.
+// Rent and buy only get a mention, when there is nothing included.
+function WhereToWatch({ availabilities }: { availabilities: TitleAvailability[] }) {
+  const included = availabilities.filter((availability) => availability.included);
+  const hidden = included.length - MAX_PLATFORMS;
+
+  if (included.length === 0) {
+    return availabilities.length > 0 ? <p className={styles.paidOnly}>Location ou achat</p> : null;
+  }
+
+  return (
+    <ul
+      className={styles.platforms}
+      aria-label="Où regarder"
+    >
+      {included.slice(0, MAX_PLATFORMS).map(({ platform: { id, name, logoUrl } }) => (
+        <li key={id}>
+          {logoUrl ? (
+            <img
+              className={styles.platformLogo}
+              src={logoUrl}
+              alt={name}
+              title={name}
+              loading="lazy"
+            />
+          ) : (
+            <span className={styles.platformName}>{name}</span>
+          )}
+        </li>
+      ))}
+      {hidden > 0 && (
+        <li className={styles.morePlatforms}>
+          <span aria-hidden="true">+{hidden}</span>
+          <span className={styles.visuallyHidden}>
+            et {hidden} {hidden > 1 ? 'autres plateformes' : 'autre plateforme'}
+          </span>
+        </li>
+      )}
+    </ul>
   );
 }
 

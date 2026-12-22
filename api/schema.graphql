@@ -1,9 +1,65 @@
 """
+Where a title can be watched now in France: one entry per main platform, all its variants together.
+"""
+type Availability {
+  """
+  Day the title was first seen on this platform since it last arrived (a sync day, not an announced date).
+  """
+  availableFrom: ISO8601Date!
+
+  """
+  True when the title is included in a subscription, free or with ads, and not only to rent or buy.
+  """
+  included: Boolean!
+
+  """
+  Current offers, subscription first.
+  """
+  offerTypes: [OfferType!]!
+  platform: Platform!
+}
+
+"""
 A TMDB genre, named in French.
 """
 type Genre {
   id: ID!
   name: String!
+}
+
+"""
+An ISO 8601-encoded date
+"""
+scalar ISO8601Date @specifiedBy(url: "https://tools.ietf.org/html/rfc3339")
+
+"""
+How a title is offered on a platform.
+"""
+enum OfferType {
+  """
+  Free with ads.
+  """
+  ADS
+
+  """
+  To buy.
+  """
+  BUY
+
+  """
+  Free.
+  """
+  FREE
+
+  """
+  To rent.
+  """
+  RENT
+
+  """
+  Included in a subscription.
+  """
+  SUBSCRIPTION
 }
 
 """
@@ -31,11 +87,38 @@ type PageInfo {
   startCursor: String
 }
 
+"""
+A main streaming platform in France (its variants, such as plans with ads or Amazon channels, included).
+"""
+type Platform {
+  """
+  True for the well-known platforms shown first in the filter (Netflix, Canal+…).
+  """
+  featured: Boolean!
+  id: ID!
+
+  """
+  Logo URL on the TMDB image CDN, null when TMDB has none.
+  """
+  logoUrl: String
+  name: String!
+
+  """
+  Readable id for URLs, e.g. "canal-plus"; kept when the platform is renamed.
+  """
+  slug: String!
+}
+
 type Query {
   """
   Health check returning "pong", used to verify the API is reachable.
   """
   ping: String!
+
+  """
+  Main platforms with at least one title included now, in TMDB's order for France.
+  """
+  platforms: [Platform!]!
 
   """
   Catalogue titles, most popular first.
@@ -65,6 +148,11 @@ type Query {
     Returns the last _n_ elements from the list.
     """
     last: Int
+
+    """
+    Only titles included (subscription, free or with ads) on one of these platforms, given by slug, variants included.
+    """
+    platformSlugs: [String!]
   ): TitleConnection!
 }
 
@@ -72,6 +160,11 @@ type Query {
 A film or a series available in France.
 """
 type Title {
+  """
+  Where to watch it now in France, one entry per main platform: included offers first, then TMDB's order.
+  """
+  availabilities: [Availability!]!
+
   """
   Genres in TMDB order: the first one is the main genre.
   """

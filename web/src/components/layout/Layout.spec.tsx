@@ -14,6 +14,13 @@ describe('Layout', () => {
     ).toBeInTheDocument();
   });
 
+  it('credits JustWatch for the platform data, with a link to its site', () => {
+    renderWithProviders(<Layout />);
+
+    expect(screen.getByText(/Plateformes de diffusion fournies par/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'JustWatch' })).toHaveAttribute('href', 'https://www.justwatch.com/fr');
+  });
+
   it('links the Plaid logo to the home page', () => {
     renderWithProviders(<Layout />);
 

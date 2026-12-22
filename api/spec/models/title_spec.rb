@@ -111,4 +111,87 @@ RSpec.describe Title do
       expect(described_class.new(release_date: nil).release_year).to be_nil
     end
   end
+
+  describe "platforms" do
+    let(:netflix) { create_platform(8, "Netflix", display_priority: 0) }
+    let(:netflix_ads) { create_platform(1796, "Netflix Standard with Ads", main_platform: netflix) }
+    let(:hbo) { create_platform(1899, "HBO Max", display_priority: 5) }
+    let(:hbo_channel) { create_platform(1825, "HBO Max Amazon Channel", main_platform: hbo) }
+    let(:canal) { create_platform(381, "Canal+", display_priority: 2) }
+    let(:store) { create_platform(2, "Apple TV Store", display_priority: 1) }
+
+    describe ".available_on" do
+      it "keeps the titles included on one of the platforms" do
+        friends = create_title(title: "Friends")
+        dune = create_title(title: "Dune")
+        create_title(title: "Nulle part")
+        make_available(friends, netflix)
+        make_available(dune, canal)
+
+        expect(described_class.available_on(%w[netflix canal-plus])).to contain_exactly(friends, dune)
+        expect(described_class.available_on([ "canal-plus" ])).to eq([ dune ])
+      end
+
+      it "includes the titles of the variants: a title only on HBO Max Amazon Channel is on HBO Max" do
+        title = create_title
+        make_available(title, hbo_channel)
+
+        expect(described_class.available_on([ "hbo-max" ])).to eq([ title ])
+      end
+
+      it "returns each title once, even when it is on several variants" do
+        title = create_title
+        make_available(title, netflix)
+        make_available(title, netflix_ads)
+
+        expect(described_class.available_on([ "netflix" ]).to_a).to eq([ title ])
+      end
+
+      it "leaves out a title the platform only rents or sells" do
+        make_available(create_title, store, offer_type: "rent")
+
+        expect(described_class.available_on([ "apple-tv-store" ])).to be_empty
+      end
+
+      it "leaves out a title that has left the platform" do
+        make_available(create_title, netflix, until_date: Date.new(2026, 12, 20))
+
+        expect(described_class.available_on([ "netflix" ])).to be_empty
+      end
+    end
+
+    describe "#platform_offers" do
+      let(:title) { create_title }
+
+      it "shows a platform once, with its variants: one Netflix even with the plan with ads" do
+        make_available(title, netflix, from: Date.new(2026, 12, 10))
+        make_available(title, netflix_ads, from: Date.new(2026, 12, 5))
+
+        offer = title.platform_offers.sole
+        expect(offer).to have_attributes(platform: netflix, offer_types: [ "flatrate" ], available_from: Date.new(2026, 12, 5))
+        expect(offer).to be_included
+      end
+
+      it "lists the included offers first, then in TMDB's order" do
+        make_available(title, store, offer_type: "rent")
+        make_available(title, hbo)
+        make_available(title, netflix, offer_type: "ads")
+
+        expect(title.platform_offers.map { |offer| offer.platform.name }).to eq([ "Netflix", "HBO Max", "Apple TV Store" ])
+      end
+
+      it "lists the offers of a platform in a fixed order, subscription first" do
+        make_available(title, store, offer_type: "buy")
+        make_available(title, store, offer_type: "rent")
+
+        expect(title.platform_offers.sole).to have_attributes(offer_types: %w[rent buy], included?: false)
+      end
+
+      it "ignores the offers that have ended" do
+        make_available(title, netflix, until_date: Date.new(2026, 12, 20))
+
+        expect(title.platform_offers).to be_empty
+      end
+    end
+  end
 end

@@ -2,15 +2,18 @@ import { useEffect } from 'react';
 import { useSearchParams } from 'react-router';
 
 import type { TitleKind } from '@graphql/generated';
+import usePlatforms from '@graphql/platforms/usePlatforms';
 import type { CatalogTitle } from '@graphql/titles/titles.types';
 import useTitles from '@graphql/titles/useTitles';
 
-import { kindFromUrlValue, urlValueFromKind } from './catalog.constants';
+import { kindFromUrlValue, platformSlugsFromUrlValues, urlValueFromKind } from './catalog.constants';
 import styles from './CatalogView.module.css';
 import { KindFilter } from './components/kind-filter/KindFilter';
+import { PlatformFilter } from './components/platform-filter/PlatformFilter';
 import { TitleCard } from './components/title-card/TitleCard';
 
 const KIND_PARAM = 'type';
+const PLATFORM_PARAM = 'platform';
 
 const EMPTY_MESSAGES: Record<TitleKind | 'ALL', string> = {
   ALL: 'Le catalogue est vide.',
@@ -18,14 +21,46 @@ const EMPTY_MESSAGES: Record<TitleKind | 'ALL', string> = {
   SERIES: 'Aucune série dans le catalogue.',
 };
 
+const EMPTY_ON_PLATFORMS_MESSAGES: Record<TitleKind | 'ALL', string> = {
+  ALL: 'Aucun titre sur les plateformes choisies.',
+  MOVIE: 'Aucun film sur les plateformes choisies.',
+  SERIES: 'Aucune série sur les plateformes choisies.',
+};
+
+type CatalogFilters = {
+  kind: TitleKind | undefined;
+  platformSlugs: string[];
+};
+
+// Both filters are written together, so that each one keeps the other in the URL.
+function searchParamsFor({ kind, platformSlugs }: CatalogFilters) {
+  const params = new URLSearchParams();
+  const kindUrlValue = kind && urlValueFromKind(kind);
+  if (kindUrlValue) {
+    params.set(KIND_PARAM, kindUrlValue);
+  }
+  platformSlugs.forEach((platformSlug) => params.append(PLATFORM_PARAM, platformSlug));
+  return params;
+}
+
 // Temporary page used to check the catalogue data during phase 1; the weekly top 10 replaces it in phase 2.
 export function CatalogView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const kind = kindFromUrlValue(searchParams.get(KIND_PARAM));
+  const platformSlugs = useKnownPlatformSlugs(platformSlugsFromUrlValues(searchParams.getAll(PLATFORM_PARAM)));
+  const hasUnknownPlatforms = platformSlugs.length < searchParams.getAll(PLATFORM_PARAM).length;
 
-  function selectKind(newKind: TitleKind | undefined) {
-    const urlValue = newKind && urlValueFromKind(newKind);
-    setSearchParams(urlValue ? { [KIND_PARAM]: urlValue } : {});
+  // A platform in the URL that the filter does not offer (e.g. an old link to a platform without titles left)
+  // would be an invisible filter: it is dropped from the URL, like values that are not slugs, without adding
+  // a history entry.
+  useEffect(() => {
+    if (hasUnknownPlatforms) {
+      setSearchParams(searchParamsFor({ kind, platformSlugs }), { replace: true });
+    }
+  }, [hasUnknownPlatforms, kind, platformSlugs, setSearchParams]);
+
+  function updateFilters(filters: CatalogFilters) {
+    setSearchParams(searchParamsFor(filters));
   }
 
   return (
@@ -37,20 +72,25 @@ export function CatalogView() {
         </div>
         <KindFilter
           selected={kind}
-          onChange={selectKind}
+          onChange={(newKind) => updateFilters({ kind: newKind, platformSlugs })}
         />
       </header>
-      {/* A new list per kind: its state (e.g. a failed "Voir plus") must not leak into the next filter. */}
+      <PlatformFilter
+        selected={platformSlugs}
+        onChange={(newPlatformSlugs) => updateFilters({ kind, platformSlugs: newPlatformSlugs })}
+      />
+      {/* A new list per filter: its state (e.g. a failed "Voir plus") must not leak into the next one. */}
       <CatalogContent
-        key={kind ?? 'ALL'}
+        key={`${kind ?? 'ALL'}|${platformSlugs.join(',')}`}
         kind={kind}
+        platformSlugs={platformSlugs}
       />
     </section>
   );
 }
 
-function CatalogContent({ kind }: { kind: TitleKind | undefined }) {
-  const { titles, hasMore, loading, loadingMore, error, loadMoreFailed, loadMore } = useTitles(kind);
+function CatalogContent({ kind, platformSlugs }: CatalogFilters) {
+  const { titles, hasMore, loading, loadingMore, error, loadMoreFailed, loadMore } = useTitles({ kind, platformSlugs });
 
   useEffect(() => {
     if (error) {
@@ -67,7 +107,8 @@ function CatalogContent({ kind }: { kind: TitleKind | undefined }) {
   }
 
   if (titles.length === 0) {
-    return <p className={styles.empty}>{EMPTY_MESSAGES[kind ?? 'ALL']}</p>;
+    const messages = platformSlugs.length > 0 ? EMPTY_ON_PLATFORMS_MESSAGES : EMPTY_MESSAGES;
+    return <p className={styles.empty}>{messages[kind ?? 'ALL']}</p>;
   }
 
   return (
@@ -98,4 +139,15 @@ function TitleGrid({ titles }: { titles: CatalogTitle[] }) {
       ))}
     </ul>
   );
+}
+
+// The slugs of the URL that match a platform of the filter. While the platforms load, or if they cannot be loaded,
+// the URL is kept as it is: a network error must not erase the selection.
+function useKnownPlatformSlugs(urlSlugs: string[]) {
+  const { platforms, loading, error } = usePlatforms();
+
+  if (loading || error) {
+    return urlSlugs;
+  }
+  return urlSlugs.filter((slug) => platforms.some((platform) => platform.slug === slug));
 }

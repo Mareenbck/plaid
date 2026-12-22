@@ -8,15 +8,26 @@ module Types
     field :titles, Types::TitleType.connection_type, null: false,
       description: "Catalogue titles, most popular first." do
       argument :kind, Types::TitleKindType, required: false, description: "Only films or only series."
+      argument :platform_slugs, [ String ], required: false,
+        description: "Only titles included (subscription, free or with ads) on one of these platforms, given by slug, variants included."
     end
+
+    field :platforms, [ Types::PlatformType ], null: false,
+      description: "Main platforms with at least one title included now, in TMDB's order for France."
 
     def ping
       "pong"
     end
 
-    def titles(kind: nil)
-      scope = Title.by_popularity.includes(:genres)
-      kind ? scope.where(kind: kind) : scope
+    def titles(kind: nil, platform_slugs: nil)
+      scope = Title.by_popularity.includes(:genres, current_availabilities: { platform: :main_platform })
+      scope = scope.where(kind: kind) if kind
+      scope = scope.available_on(platform_slugs) if platform_slugs.present?
+      scope
+    end
+
+    def platforms
+      Platform.with_included_titles.by_display_priority
     end
   end
 end

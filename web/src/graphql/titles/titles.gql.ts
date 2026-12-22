@@ -1,8 +1,8 @@
 import { gql } from '@apollo/client';
 
 export const TITLES_QUERY = gql`
-  query Titles($kind: TitleKind, $first: Int, $after: String) {
-    titles(kind: $kind, first: $first, after: $after) {
+  query Titles($kind: TitleKind, $platformSlugs: [String!], $first: Int, $after: String) {
+    titles(kind: $kind, platformSlugs: $platformSlugs, first: $first, after: $after) {
       edges {
         cursor
         node {
@@ -14,6 +14,15 @@ export const TITLES_QUERY = gql`
           genres {
             id
             name
+          }
+          availabilities {
+            included
+            offerTypes
+            platform {
+              id
+              name
+              logoUrl
+            }
           }
         }
       }
