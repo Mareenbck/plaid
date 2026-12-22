@@ -33,7 +33,8 @@ module Api
     # These settings can be overridden in specific environments using the files
     # in config/environments, which are processed later.
     #
-    # config.time_zone = "Central Time (US & Canada)"
+    # Dates shown to users (e.g. when a title arrived on a platform) are French dates.
+    config.time_zone = "Paris"
     # config.eager_load_paths << Rails.root.join("extras")
 
     # Only loads a smaller set of middleware suitable for API only apps.

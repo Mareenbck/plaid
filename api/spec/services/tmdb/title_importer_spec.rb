@@ -31,6 +31,32 @@ RSpec.describe Tmdb::TitleImporter do
     end
   end
 
+  describe "platforms" do
+    it "records where the title can be watched in France, from the sync day" do
+      importer.call("series", friends, synced_at: synced_at)
+
+      availabilities = Title.last.availabilities.includes(:platform).map { |a| [ a.platform.name, a.offer_type, a.available_from ] }
+      expect(availabilities).to contain_exactly(
+        [ "Netflix", "flatrate", Date.new(2026, 12, 20) ], [ "Molotov TV", "flatrate", Date.new(2026, 12, 20) ],
+        [ "TF1+", "ads", Date.new(2026, 12, 20) ]
+      )
+    end
+
+    it "groups HBO Max and its Amazon channel under HBO Max" do
+      importer.call("movie", matrix, synced_at: synced_at)
+
+      expect(Title.last.platform_offers.map { |offer| offer.platform.name }).to eq([ "HBO Max" ])
+    end
+
+    it "rolls the title back when its platforms cannot be saved" do
+      availability_sync = instance_double(Tmdb::AvailabilitySync)
+      allow(availability_sync).to receive(:call).and_raise(ActiveRecord::RecordInvalid)
+
+      expect { described_class.new(availability_sync: availability_sync).call("movie", matrix) }.to raise_error(ActiveRecord::RecordInvalid)
+      expect(Title.count).to eq(0)
+    end
+  end
+
   describe "a new series" do
     it "reads the series fields (name, first air date) and the keywords listed under results" do
       importer.call("series", friends)

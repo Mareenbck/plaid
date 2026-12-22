@@ -98,6 +98,71 @@ RSpec.describe SyncTmdbJob do
     end
   end
 
+  describe "titles already in the catalogue" do
+    let!(:known) { create_title(tmdb_id: 603, kind: "movie", title: "Matrix") }
+
+    it "refreshes a known title even when it is no longer in the trends or discover" do
+      details = stub_tmdb("/movie/603", body: matrix.merge("popularity" => 1.5))
+
+      result = run_sync
+
+      expect(details).to have_been_requested.once
+      expect(result.updated).to eq(1)
+      expect(known.reload.popularity).to eq(1.5)
+    end
+
+    it "closes its availabilities when it has left every platform, instead of excluding it" do
+      make_available(known, create_platform(1899, "HBO Max"), from: Date.new(2026, 12, 1))
+      stub_tmdb("/movie/603", body: matrix.merge("watch/providers" => { "results" => {} }))
+
+      result = travel_to(Time.zone.local(2026, 12, 22, 4)) { run_sync }
+
+      expect(result.to_h).to include(updated: 1, excluded: 0)
+      expect(known.availabilities.sole.available_until).to eq(Date.new(2026, 12, 22))
+    end
+
+    it "fetches a known title found in the lists only once" do
+      stub_tmdb("/trending/movie/week", body: tmdb_list(603))
+      details = stub_tmdb("/movie/603", body: matrix)
+
+      run_sync
+
+      expect(details).to have_been_requested.once
+    end
+
+    it "only refreshes the known titles of the kind being synced" do
+      create_title(tmdb_id: 1668, kind: "series", title: "Friends")
+      stub_tmdb("/movie/603", body: matrix)
+      series = stub_tmdb("/tv/1668", body: friends)
+
+      run_sync
+
+      expect(series).to have_been_requested.once
+      expect(a_request(:get, %r{/movie/1668})).not_to have_been_made
+    end
+  end
+
+  describe "platforms" do
+    it "records the platforms of each imported title, dated on the sync day" do
+      stub_tmdb("/discover/tv", body: tmdb_list(1668))
+      stub_tmdb("/tv/1668", body: friends)
+
+      travel_to(Time.zone.local(2026, 12, 22, 4)) { run_sync }
+
+      expect(Availability.distinct.pluck(:available_from)).to eq([ Date.new(2026, 12, 22) ])
+      expect(Title.sole.platform_offers.map { |offer| offer.platform.name }).to eq([ "Netflix", "Molotov TV", "TF1+" ])
+    end
+
+    it "dates a sync in the night with the French day" do
+      stub_tmdb("/discover/tv", body: tmdb_list(1668))
+      stub_tmdb("/tv/1668", body: friends)
+
+      travel_to(Time.utc(2026, 12, 21, 23, 30)) { run_sync } # 0:30 on Dec 22 in Paris
+
+      expect(Availability.distinct.pluck(:available_from)).to eq([ Date.new(2026, 12, 22) ])
+    end
+  end
+
   describe "selection" do
     it "asks TMDB only for titles available in France with an included offer, enough votes and no excluded genre" do
       discover = stub_tmdb("/discover/tv", query: {

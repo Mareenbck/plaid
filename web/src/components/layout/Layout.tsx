@@ -23,6 +23,16 @@ export function Layout() {
           className={styles.tmdbLogo}
         />
         <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+        <p>
+          Plateformes de diffusion fournies par{' '}
+          <a
+            href="https://www.justwatch.com/fr"
+            className={styles.creditLink}
+          >
+            JustWatch
+          </a>
+          .
+        </p>
       </footer>
     </div>
   );

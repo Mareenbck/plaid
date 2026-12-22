@@ -10,9 +10,25 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_20_141341) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_132917) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "availabilities", force: :cascade do |t|
+    t.bigint "title_id", null: false
+    t.bigint "platform_id", null: false
+    t.string "region", null: false
+    t.string "offer_type", null: false
+    t.date "available_from", null: false
+    t.date "available_until"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["platform_id"], name: "index_availabilities_on_platform_id"
+    t.index ["title_id", "platform_id", "region", "offer_type"], name: "index_availabilities_open_unique", unique: true, where: "(available_until IS NULL)"
+    t.index ["title_id"], name: "index_availabilities_on_title_id"
+    t.check_constraint "available_until IS NULL OR available_until >= available_from", name: "availabilities_period_check"
+    t.check_constraint "offer_type::text = ANY (ARRAY['flatrate'::character varying, 'free'::character varying, 'ads'::character varying, 'rent'::character varying, 'buy'::character varying]::text[])", name: "availabilities_offer_type_check"
+  end
 
   create_table "genres", force: :cascade do |t|
     t.integer "tmdb_id", null: false
@@ -29,6 +45,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_141341) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["tmdb_id"], name: "index_keywords_on_tmdb_id", unique: true
+  end
+
+  create_table "platforms", force: :cascade do |t|
+    t.integer "tmdb_provider_id", null: false
+    t.string "name", null: false
+    t.string "slug", null: false
+    t.string "logo_path"
+    t.integer "display_priority"
+    t.bigint "main_platform_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["main_platform_id"], name: "index_platforms_on_main_platform_id"
+    t.index ["slug"], name: "index_platforms_on_slug", unique: true
+    t.index ["tmdb_provider_id"], name: "index_platforms_on_tmdb_provider_id", unique: true
   end
 
   create_table "title_genres", force: :cascade do |t|
@@ -68,6 +98,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_141341) do
     t.check_constraint "kind::text = ANY (ARRAY['movie'::character varying, 'series'::character varying]::text[])", name: "titles_kind_check"
   end
 
+  add_foreign_key "availabilities", "platforms"
+  add_foreign_key "availabilities", "titles", on_delete: :cascade
+  add_foreign_key "platforms", "platforms", column: "main_platform_id"
   add_foreign_key "title_genres", "genres"
   add_foreign_key "title_genres", "titles", on_delete: :cascade
   add_foreign_key "title_keywords", "keywords"
