@@ -11,19 +11,23 @@
 
 production:
   clear_solid_queue_finished_jobs:
+    description: "Nettoyage des jobs terminés"
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
     schedule: every hour at minute 12
 
   database_backup:
+    description: "Sauvegarde de la base"
     class: DatabaseBackupJob
     schedule: every day at 3am Europe/Paris
 
   # After the backup, so a sync gone wrong can be rolled back to the previous night.
   sync_tmdb:
+    description: "Synchro du catalogue TMDB"
     class: SyncTmdbJob
     schedule: every day at 4am Europe/Paris
 
   # After the TMDB sync, so that new titles come with their IMDb id. Within the OMDb quota (see OmdbClient).
   enrich_omdb:
+    description: "Notes OMDb"
     class: EnrichOmdbJob
     schedule: every day at 5am Europe/Paris

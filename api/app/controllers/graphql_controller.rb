@@ -4,13 +4,17 @@ class GraphqlController < ApplicationController
   # Raised when the client sends `variables` that cannot be read: a client error (400), not a server bug.
   class InvalidVariablesError < StandardError; end
 
+  # The admin password can only be guessed a few times a minute per IP address (429 beyond). Only requests that send
+  # it are counted: the public catalogue is not limited. Counted in Rails.cache, i.e. Solid Cache in production.
+  rate_limit to: AdminAccess::ATTEMPTS_PER_MINUTE, within: 1.minute, name: "admin", only: :execute,
+    if: -> { request.headers[AdminAccess::HEADER].present? }
+
   def execute
     variables = prepare_variables(params[:variables])
     query = params[:query]
     operation_name = params[:operationName]
     context = {
-      # Query context goes here, for example:
-      # current_user: current_user,
+      admin: AdminAccess.granted?(request.headers[AdminAccess::HEADER])
     }
     result = PlaidSchema.execute(query, variables: variables, context: context, operation_name: operation_name)
     render json: result

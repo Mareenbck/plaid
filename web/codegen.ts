@@ -12,6 +12,8 @@ const config: CodegenConfig = {
         enumsAsTypes: true,
         // Apollo's cache adds __typename to every query: reflect it so mocks match real responses.
         nonOptionalTypename: true,
+        // graphql-ruby sends ISO 8601 strings, e.g. "2026-12-22T04:00:00+01:00".
+        scalars: { ISO8601Date: 'string', ISO8601DateTime: 'string' },
       },
     },
   },

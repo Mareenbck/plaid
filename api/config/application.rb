@@ -35,6 +35,11 @@ module Api
     #
     # Dates shown to users (e.g. when a title arrived on a platform) are French dates.
     config.time_zone = "Paris"
+
+    # Solid Queue deletes finished jobs, with their recurring runs, after 1 day by default: keep them 8 days, so that
+    # the sync status page always shows the last run of a daily job, even after missed nights. The page reads this
+    # value (SyncStatus#history_days).
+    config.solid_queue.clear_finished_jobs_after = 8.days
     # config.eager_load_paths << Rails.root.join("extras")
 
     # Only loads a smaller set of middleware suitable for API only apps.
