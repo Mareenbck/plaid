@@ -157,6 +157,52 @@ type Query {
 }
 
 """
+A rating of a title from one source.
+"""
+type Rating {
+  """
+  Rating as the source wrote it: "8.8", "86%", "74".
+  """
+  rawValue: String!
+
+  """
+  Rating on a 0-100 scale: IMDb 8.8/10 gives 88, Rotten Tomatoes 86% gives 86.
+  """
+  score: Float!
+  source: RatingSource!
+
+  """
+  Number of votes, for IMDb and TMDB.
+  """
+  votesCount: Int
+}
+
+"""
+Where a rating comes from.
+"""
+enum RatingSource {
+  """
+  IMDb users, out of 10.
+  """
+  IMDB
+
+  """
+  Metacritic critics, out of 100. Films only.
+  """
+  METACRITIC
+
+  """
+  Rotten Tomatoes critics, in percent. Films only.
+  """
+  ROTTEN_TOMATOES
+
+  """
+  TMDB users, out of 10.
+  """
+  TMDB
+}
+
+"""
 A film or a series available in France.
 """
 type Title {
@@ -178,6 +224,11 @@ type Title {
   Poster image URL on the TMDB image CDN, null when there is none.
   """
   posterUrl: String
+
+  """
+  Known ratings, IMDb, Rotten Tomatoes, Metacritic then TMDB; a source without a rating is left out.
+  """
+  ratings: [Rating!]!
 
   """
   Release year (first air year for a series).

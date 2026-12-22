@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 
 import { buildPlatform, canalPlus, hboMax, netflix } from '@graphql/platforms/platforms.mocks';
-import { buildAvailability, buildGenre, buildTitle } from '@graphql/titles/titles.mocks';
+import { buildAvailability, buildGenre, buildRating, buildTitle } from '@graphql/titles/titles.mocks';
 
 import { TitleCard } from './TitleCard';
 
@@ -37,6 +37,20 @@ describe('TitleCard', () => {
 
     expect(screen.getByRole('img', { name: "Pas d'affiche pour Inédit" })).toBeInTheDocument();
     expect(screen.queryByRole('img', { name: 'Affiche de Inédit' })).not.toBeInTheDocument();
+  });
+
+  it('shows the ratings of the title', () => {
+    render(<TitleCard title={buildTitle({ id: '1', title: 'Matrix', ratings: [buildRating('IMDB', 87)] })} />);
+
+    const ratings = within(screen.getByRole('list', { name: 'Notes' })).getAllByRole('listitem');
+    expect(ratings[0]).toHaveTextContent('IMDb 8,7');
+    expect(ratings).toHaveLength(4);
+  });
+
+  it('leaves Rotten Tomatoes and Metacritic out of a series', () => {
+    render(<TitleCard title={buildTitle({ id: '1', title: 'Friends', kind: 'SERIES' })} />);
+
+    expect(within(screen.getByRole('list', { name: 'Notes' })).getAllByRole('listitem')).toHaveLength(2);
   });
 
   describe('genres', () => {

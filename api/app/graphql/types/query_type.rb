@@ -20,7 +20,7 @@ module Types
     end
 
     def titles(kind: nil, platform_slugs: nil)
-      scope = Title.by_popularity.includes(:genres, current_availabilities: { platform: :main_platform })
+      scope = Title.by_popularity.includes(:genres, :title_sources, current_availabilities: { platform: :main_platform })
       scope = scope.where(kind: kind) if kind
       scope = scope.available_on(platform_slugs) if platform_slugs.present?
       scope

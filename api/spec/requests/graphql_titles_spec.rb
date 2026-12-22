@@ -10,6 +10,7 @@ RSpec.describe "GraphQL titles query", type: :request do
             node {
               id kind title originalTitle releaseYear overview posterUrl genres { name }
               availabilities { platform { id name logoUrl } offerTypes included availableFrom }
+              ratings { source score rawValue votesCount }
             }
           }
           pageInfo { hasNextPage endCursor }
@@ -35,7 +36,7 @@ RSpec.describe "GraphQL titles query", type: :request do
 
       node = fetch_titles.dig("data", "titles", "edges", 0, "node")
 
-      expect(node.except("genres", "availabilities")).to eq(
+      expect(node.except("genres", "availabilities", "ratings")).to eq(
         "id" => title.id.to_s, "kind" => "SERIES", "title" => "Friends", "originalTitle" => "Friends",
         "releaseYear" => 1994, "overview" => "Six amis à New York.", "posterUrl" => "https://image.tmdb.org/t/p/w342/friends.jpg"
       )
@@ -102,6 +103,50 @@ RSpec.describe "GraphQL titles query", type: :request do
       3.times { make_available(create_title, netflix_ads) }
       queries = count_queries { fetch_titles }
       7.times { make_available(create_title, netflix_ads) }
+
+      expect(count_queries { fetch_titles }).to eq(queries)
+    end
+  end
+
+  describe "ratings" do
+    let(:fetched_at) { Time.zone.local(2026, 12, 22, 5, 0) }
+
+    def rate(title, ratings)
+      TitleSource.record(title, TitleSource::SOURCES, ratings, fetched_at: fetched_at)
+    end
+
+    it "exposes the known ratings, IMDb, Rotten Tomatoes, Metacritic then TMDB" do
+      rate(create_title, {
+        "tmdb" => { raw_value: "8.268", score: 82.68, votes_count: 29_560 },
+        "metacritic" => { raw_value: "73", score: 73.0 },
+        "imdb" => { raw_value: "8.7", score: 87.0, votes_count: 2_212_345 },
+        "rotten_tomatoes" => { raw_value: "83%", score: 83.0 }
+      })
+
+      expect(fetch_titles.dig("data", "titles", "edges", 0, "node", "ratings")).to eq([
+        { "source" => "IMDB", "score" => 87.0, "rawValue" => "8.7", "votesCount" => 2_212_345 },
+        { "source" => "ROTTEN_TOMATOES", "score" => 83.0, "rawValue" => "83%", "votesCount" => nil },
+        { "source" => "METACRITIC", "score" => 73.0, "rawValue" => "73", "votesCount" => nil },
+        { "source" => "TMDB", "score" => 82.68, "rawValue" => "8.268", "votesCount" => 29_560 }
+      ])
+    end
+
+    it "leaves out the sources without a rating" do
+      rate(create_title(kind: "series"), { "imdb" => { raw_value: "8.9", score: 89.0 } })
+
+      expect(fetch_titles.dig("data", "titles", "edges", 0, "node", "ratings").pluck("source")).to eq([ "IMDB" ])
+    end
+
+    it "is empty for a title not rated yet" do
+      create_title
+
+      expect(fetch_titles.dig("data", "titles", "edges", 0, "node", "ratings")).to eq([])
+    end
+
+    it "loads the ratings of a whole page in a fixed number of queries" do
+      3.times { rate(create_title, { "imdb" => { raw_value: "7.0", score: 70.0 } }) }
+      queries = count_queries { fetch_titles }
+      7.times { rate(create_title, { "imdb" => { raw_value: "7.0", score: 70.0 } }) }
 
       expect(count_queries { fetch_titles }).to eq(queries)
     end

@@ -15,6 +15,17 @@ export type OfferType =
   /** Included in a subscription. */
   | 'SUBSCRIPTION';
 
+/** Where a rating comes from. */
+export type RatingSource =
+  /** IMDb users, out of 10. */
+  | 'IMDB'
+  /** Metacritic critics, out of 100. Films only. */
+  | 'METACRITIC'
+  /** Rotten Tomatoes critics, in percent. Films only. */
+  | 'ROTTEN_TOMATOES'
+  /** TMDB users, out of 10. */
+  | 'TMDB';
+
 /** Whether a title is a film or a series. */
 export type TitleKind =
   /** A film. */
@@ -35,4 +46,4 @@ export type TitlesQueryVariables = Exact<{
 }>;
 
 
-export type TitlesQuery = { __typename: 'Query', titles: { __typename: 'TitleConnection', edges: Array<{ __typename: 'TitleEdge', cursor: string, node: { __typename: 'Title', id: string, kind: TitleKind, title: string, releaseYear: number | null, posterUrl: string | null, genres: Array<{ __typename: 'Genre', id: string, name: string }>, availabilities: Array<{ __typename: 'Availability', included: boolean, offerTypes: Array<OfferType>, platform: { __typename: 'Platform', id: string, name: string, logoUrl: string | null } }> } }>, pageInfo: { __typename: 'PageInfo', hasNextPage: boolean, endCursor: string | null } } };
+export type TitlesQuery = { __typename: 'Query', titles: { __typename: 'TitleConnection', edges: Array<{ __typename: 'TitleEdge', cursor: string, node: { __typename: 'Title', id: string, kind: TitleKind, title: string, releaseYear: number | null, posterUrl: string | null, genres: Array<{ __typename: 'Genre', id: string, name: string }>, ratings: Array<{ __typename: 'Rating', source: RatingSource, score: number }>, availabilities: Array<{ __typename: 'Availability', included: boolean, offerTypes: Array<OfferType>, platform: { __typename: 'Platform', id: string, name: string, logoUrl: string | null } }> } }>, pageInfo: { __typename: 'PageInfo', hasNextPage: boolean, endCursor: string | null } } };

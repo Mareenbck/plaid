@@ -12,6 +12,7 @@ class Title < ApplicationRecord
   has_many :keywords, through: :title_keywords
   has_many :availabilities, dependent: :delete_all
   has_many :current_availabilities, -> { current }, class_name: "Availability", inverse_of: :title
+  has_many :title_sources, dependent: :delete_all
 
   validates :tmdb_id, presence: true, numericality: { only_integer: true, greater_than: 0 },
     uniqueness: { scope: :kind }
@@ -26,6 +27,11 @@ class Title < ApplicationRecord
     main_ids = Platform.mains.with_slugs(platform_slugs).select(:id)
     where(id: Availability.current.included.on_main_platforms(main_ids).select(:title_id))
   }
+
+  # Ratings known for the title, IMDb first (TitleSource::SOURCES order). Preload `title_sources` when listing titles.
+  def ratings
+    title_sources.sort_by { |rating| TitleSource::SOURCES.index(rating.source) }
+  end
 
   def poster_url
     "#{POSTER_BASE_URL}#{POSTER_SIZE}#{poster_path}" if poster_path.present?

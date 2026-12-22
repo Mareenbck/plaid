@@ -15,6 +15,10 @@ export const TITLES_QUERY = gql`
             id
             name
           }
+          ratings {
+            source
+            score
+          }
           availabilities {
             included
             offerTypes

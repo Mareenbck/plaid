@@ -2,10 +2,10 @@ import { GraphQLError } from 'graphql';
 
 import type { MockLink } from '@apollo/client/testing';
 
-import type { OfferType, TitleKind, TitlesQuery, TitlesQueryVariables } from '@graphql/generated';
+import type { OfferType, RatingSource, TitleKind, TitlesQuery, TitlesQueryVariables } from '@graphql/generated';
 import type { FilterPlatform } from '@graphql/platforms/platforms.types';
 import { TITLES_QUERY } from '@graphql/titles/titles.gql';
-import type { CatalogTitle, TitleAvailability } from '@graphql/titles/titles.types';
+import type { CatalogTitle, TitleAvailability, TitleRating } from '@graphql/titles/titles.types';
 
 export function buildGenre(id: string, name: string): CatalogTitle['genres'][number] {
   return { __typename: 'Genre', id, name };
@@ -23,6 +23,11 @@ export function buildAvailability(
     offerTypes,
     included: offerTypes.some((offerType) => INCLUDED_OFFER_TYPES.includes(offerType)),
   };
+}
+
+// `score` on the 0-100 scale: IMDb 8.7 is 87.
+export function buildRating(source: RatingSource, score: number): TitleRating {
+  return { __typename: 'Rating', source, score };
 }
 
 type TitlesFilters = {
@@ -43,6 +48,7 @@ export function buildTitle(overrides: Partial<CatalogTitle> & Pick<CatalogTitle,
     releaseYear: 2020,
     posterUrl: `https://image.tmdb.org/t/p/w342/${overrides.id}.jpg`,
     genres: [],
+    ratings: [],
     availabilities: [],
     ...overrides,
   };
