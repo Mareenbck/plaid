@@ -67,7 +67,7 @@ RSpec.describe Tmdb::AvailabilitySync do
     end
 
     it "records nothing for a title without offers in France" do
-      sync.call(title, {}, synced_on: day1)
+      sync.call(title, { "watch/providers" => { "results" => {} } }, synced_on: day1)
 
       expect(Availability.count).to eq(0)
     end
@@ -141,6 +141,50 @@ RSpec.describe Tmdb::AvailabilitySync do
       sync_on(day2, flatrate: [ [ 8, "Netflix France" ] ])
 
       expect(Platform.sole).to have_attributes(name: "Netflix France", slug: "netflix")
+    end
+  end
+
+  describe "incomplete response" do
+    before { sync_on(day1, flatrate: [ [ 8, "Netflix" ] ]) }
+
+    it "changes nothing when TMDB did not send the watch/providers part" do
+      sync.call(title, { "id" => title.tmdb_id }, synced_on: day2)
+
+      expect(periods).to eq([ [ "Netflix", "flatrate", day1, nil ] ])
+    end
+
+    it "logs it" do
+      sync.call(title, { "id" => title.tmdb_id }, synced_on: day2)
+
+      expect(logger).to have_received(:warn).with(/movie #{title.tmdb_id}: no watch\/providers in the response/)
+    end
+
+    it "still treats an answer without France as a departure" do
+      sync.call(title, { "watch/providers" => { "results" => { "US" => { "flatrate" => [] } } } }, synced_on: day2)
+
+      expect(periods).to eq([ [ "Netflix", "flatrate", day1, day2 ] ])
+    end
+  end
+
+  describe "#close_all" do
+    it "closes every open availability of the title on the given day, and only those" do
+      sync_on(day1, flatrate: [ [ 8, "Netflix" ] ], rent: [ [ 2, "Apple TV Store" ] ])
+      other = create_title
+      make_available(other, Platform.find_by(tmdb_provider_id: 8), from: day1)
+
+      sync.close_all(title, synced_on: day2)
+
+      expect(periods).to contain_exactly([ "Netflix", "flatrate", day1, day2 ], [ "Apple TV Store", "rent", day1, day2 ])
+      expect(other.availabilities.sole.available_until).to be_nil
+    end
+
+    it "keeps the dates of the periods already closed" do
+      sync_on(day1, flatrate: [ [ 8, "Netflix" ] ])
+      sync_on(day2)
+
+      sync.close_all(title, synced_on: day3)
+
+      expect(periods).to eq([ [ "Netflix", "flatrate", day1, day2 ] ])
     end
   end
 

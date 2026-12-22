@@ -50,4 +50,39 @@ RSpec.describe Availability do
         .to eq([ true, true, true, false, false ])
     end
   end
+
+  describe ".on_main_platforms" do
+    let(:hbo) { create_platform(1899, "HBO Max") }
+    let(:hbo_channel) { create_platform(1825, "HBO Max Amazon Channel", main_platform: hbo) }
+
+    it "finds the availabilities of a main platform and of its variants" do
+      direct = make_available(title, hbo)
+      through_variant = make_available(create_title, hbo_channel)
+      make_available(create_title, netflix)
+
+      expect(described_class.on_main_platforms([ hbo.id ])).to contain_exactly(direct, through_variant)
+    end
+
+    it "accepts a relation of platform ids" do
+      through_variant = make_available(title, hbo_channel)
+
+      expect(described_class.on_main_platforms(Platform.where(slug: "hbo-max").select(:id))).to eq([ through_variant ])
+    end
+
+    it "does not count a variant as a main platform of its own" do
+      make_available(title, hbo_channel)
+
+      expect(described_class.on_main_platforms([ hbo_channel.id ])).to be_empty
+    end
+  end
+
+  describe ".main_platform_ids" do
+    it "gives the main platform of each availability, variants included" do
+      hbo = create_platform(1899, "HBO Max")
+      make_available(title, create_platform(1825, "HBO Max Amazon Channel", main_platform: hbo))
+      make_available(create_title, netflix)
+
+      expect(Platform.where(id: described_class.main_platform_ids)).to contain_exactly(hbo, netflix)
+    end
+  end
 end

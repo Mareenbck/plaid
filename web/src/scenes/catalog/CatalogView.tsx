@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useSearchParams } from 'react-router';
 
 import type { TitleKind } from '@graphql/generated';
+import usePlatforms from '@graphql/platforms/usePlatforms';
 import type { CatalogTitle } from '@graphql/titles/titles.types';
 import useTitles from '@graphql/titles/useTitles';
 
@@ -31,21 +32,35 @@ type CatalogFilters = {
   platformSlugs: string[];
 };
 
+// Both filters are written together, so that each one keeps the other in the URL.
+function searchParamsFor({ kind, platformSlugs }: CatalogFilters) {
+  const params = new URLSearchParams();
+  const kindUrlValue = kind && urlValueFromKind(kind);
+  if (kindUrlValue) {
+    params.set(KIND_PARAM, kindUrlValue);
+  }
+  platformSlugs.forEach((platformSlug) => params.append(PLATFORM_PARAM, platformSlug));
+  return params;
+}
+
 // Temporary page used to check the catalogue data during phase 1; the weekly top 10 replaces it in phase 2.
 export function CatalogView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const kind = kindFromUrlValue(searchParams.get(KIND_PARAM));
-  const platformSlugs = platformSlugsFromUrlValues(searchParams.getAll(PLATFORM_PARAM));
+  const platformSlugs = useKnownPlatformSlugs(platformSlugsFromUrlValues(searchParams.getAll(PLATFORM_PARAM)));
+  const hasUnknownPlatforms = platformSlugs.length < searchParams.getAll(PLATFORM_PARAM).length;
 
-  // Each filter keeps the other one in the URL.
-  function updateFilters(filters: CatalogFilters) {
-    const params = new URLSearchParams();
-    const kindUrlValue = filters.kind && urlValueFromKind(filters.kind);
-    if (kindUrlValue) {
-      params.set(KIND_PARAM, kindUrlValue);
+  // A platform in the URL that the filter does not offer (e.g. an old link to a platform without titles left)
+  // would be an invisible filter: it is dropped from the URL, like values that are not slugs, without adding
+  // a history entry.
+  useEffect(() => {
+    if (hasUnknownPlatforms) {
+      setSearchParams(searchParamsFor({ kind, platformSlugs }), { replace: true });
     }
-    filters.platformSlugs.forEach((platformSlug) => params.append(PLATFORM_PARAM, platformSlug));
-    setSearchParams(params);
+  }, [hasUnknownPlatforms, kind, platformSlugs, setSearchParams]);
+
+  function updateFilters(filters: CatalogFilters) {
+    setSearchParams(searchParamsFor(filters));
   }
 
   return (
@@ -124,4 +139,15 @@ function TitleGrid({ titles }: { titles: CatalogTitle[] }) {
       ))}
     </ul>
   );
+}
+
+// The slugs of the URL that match a platform of the filter. While the platforms load, or if they cannot be loaded,
+// the URL is kept as it is: a network error must not erase the selection.
+function useKnownPlatformSlugs(urlSlugs: string[]) {
+  const { platforms, loading, error } = usePlatforms();
+
+  if (loading || error) {
+    return urlSlugs;
+  }
+  return urlSlugs.filter((slug) => platforms.some((platform) => platform.slug === slug));
 }

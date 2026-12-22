@@ -15,6 +15,13 @@ module Tmdb
     end
 
     def call(title, details, synced_on:)
+      # No "watch/providers" part at all: TMDB did not send it, which says nothing about where the title is.
+      # Only an answer without France means the title has left.
+      unless details.key?("watch/providers")
+        @logger.warn("[Tmdb::AvailabilitySync] #{title.kind} #{title.tmdb_id}: no watch/providers in the response, availabilities left as they are")
+        return
+      end
+
       offers = offers(details)
       platforms = sync_platforms(offers.map(&:first))
       seen = offers.to_set { |provider, offer_type| [ platforms.fetch(provider.fetch("provider_id")).id, offer_type ] }
@@ -22,6 +29,11 @@ module Tmdb
 
       close(open.reject { |availability| seen.include?([ availability.platform_id, availability.offer_type ]) }, synced_on)
       open_new(title, seen - open.map { |availability| [ availability.platform_id, availability.offer_type ] }, synced_on)
+    end
+
+    # The title is gone from TMDB: it has left every platform on the sync day.
+    def close_all(title, synced_on:)
+      close(title.availabilities.current.where(region: REGION).to_a, synced_on)
     end
 
     private

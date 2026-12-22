@@ -45,4 +45,22 @@ RSpec.describe "GraphQL platforms query", type: :request do
       { "id" => shahid.id.to_s, "name" => "Shahid VIP", "slug" => "shahid-vip", "featured" => false, "logoUrl" => nil }
     )
   end
+
+  it "agrees with the catalogue filter and the cards on what a variant counts for" do
+    hbo = create_platform(1899, "HBO Max")
+    make_available(title, create_platform(1825, "HBO Max Amazon Channel", main_platform: hbo))
+    query = <<~GRAPHQL
+      {
+        platforms { slug }
+        titles(platformSlugs: ["hbo-max"]) { edges { node { id availabilities { platform { slug } } } } }
+      }
+    GRAPHQL
+
+    post "/graphql", params: { query: query }, as: :json
+
+    data = response.parsed_body["data"]
+    expect(data["platforms"]).to eq([ { "slug" => "hbo-max" } ])
+    expect(data.dig("titles", "edges").map { |edge| edge.dig("node", "id") }).to eq([ title.id.to_s ])
+    expect(data.dig("titles", "edges", 0, "node", "availabilities")).to eq([ { "platform" => { "slug" => "hbo-max" } } ])
+  end
 end

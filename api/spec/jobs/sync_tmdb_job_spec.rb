@@ -41,7 +41,7 @@ RSpec.describe SyncTmdbJob do
 
       run_sync
 
-      expect(Rails.logger).to have_received(:info).with("[SyncTmdbJob] 27 genres, 2 created, 0 updated, 0 excluded, 0 failed")
+      expect(Rails.logger).to have_received(:info).with("[SyncTmdbJob] 27 genres, 2 created, 0 updated, 0 excluded, 0 removed, 0 failed")
     end
   end
 
@@ -128,6 +128,43 @@ RSpec.describe SyncTmdbJob do
       run_sync
 
       expect(details).to have_been_requested.once
+    end
+
+    context "when TMDB no longer knows it (deleted or merged)" do
+      before do
+        make_available(known, create_platform(1899, "HBO Max"), from: Date.new(2026, 12, 1))
+        stub_tmdb("/movie/603", status: 404)
+      end
+
+      it "closes its availabilities on the sync day and counts it as removed, not failed" do
+        result = travel_to(Time.zone.local(2026, 12, 22, 4)) { run_sync }
+
+        expect(result.to_h).to include(removed: 1, failed: 0)
+        expect(known.availabilities.sole.available_until).to eq(Date.new(2026, 12, 22))
+      end
+
+      it "keeps the title and its history" do
+        run_sync
+
+        expect(Title.find_by(tmdb_id: 603)).to be_present
+        expect(known.availabilities.count).to eq(1)
+      end
+
+      it "logs it" do
+        allow(Rails.logger).to receive(:info)
+
+        run_sync
+
+        expect(Rails.logger).to have_received(:info).with("[SyncTmdbJob] movie 603 no longer on TMDB: availabilities closed")
+      end
+    end
+
+    it "does not stop the job when many known titles in a row are gone from TMDB" do
+      (1..6).each { |index| create_title(tmdb_id: 700 + index, kind: "movie") }
+      stub_tmdb("/movie/603", body: matrix)
+      stub_request(:get, %r{/movie/70[1-6]\?}).to_return(status: 404)
+
+      expect(run_sync.to_h).to include(updated: 1, removed: 6, failed: 0)
     end
 
     it "only refreshes the known titles of the kind being synced" do
