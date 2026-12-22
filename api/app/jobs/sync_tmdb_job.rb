@@ -32,8 +32,9 @@ class SyncTmdbJob < ApplicationJob
   # Errors that only concern one title. Anything else (database down, unexpected bug) fails the job at once.
   TITLE_ERRORS = [ TmdbClient::Error, ActiveRecord::RecordInvalid, KeyError ].freeze
 
-  Result = Struct.new(:created, :updated, :excluded, :failed) do
-    def to_s = "#{created} created, #{updated} updated, #{excluded} excluded, #{failed} failed"
+  # `removed`: titles already in the catalogue that TMDB no longer knows (deleted or merged into another one).
+  Result = Struct.new(:created, :updated, :excluded, :removed, :failed) do
+    def to_s = "#{created} created, #{updated} updated, #{excluded} excluded, #{removed} removed, #{failed} failed"
   end
 
   def perform
@@ -66,7 +67,7 @@ class SyncTmdbJob < ApplicationJob
   end
 
   def sync_titles
-    result = Result.new(0, 0, 0, 0)
+    result = Result.new(0, 0, 0, 0, 0)
     consecutive_failures = 0
     KINDS.each do |kind, tmdb_kind|
       known_ids = Title.where(kind: kind).order(:id).pluck(:tmdb_id).to_set
@@ -84,8 +85,12 @@ class SyncTmdbJob < ApplicationJob
     @client ||= TmdbClient.new
   end
 
+  def availability_sync
+    @availability_sync ||= Tmdb::AvailabilitySync.new
+  end
+
   def importer
-    @importer ||= Tmdb::TitleImporter.new
+    @importer ||= Tmdb::TitleImporter.new(availability_sync: availability_sync)
   end
 
   def candidate_ids(tmdb_kind)
@@ -120,9 +125,23 @@ class SyncTmdbJob < ApplicationJob
     return :excluded if !known && excluded?(details)
 
     importer.call(kind, details)
+  rescue TmdbClient::NotFoundError => error
+    known ? remove(kind, tmdb_id) : skip(tmdb_kind, tmdb_id, error)
   rescue TmdbClient::AuthenticationError
     raise
   rescue *TITLE_ERRORS => error
+    skip(tmdb_kind, tmdb_id, error)
+  end
+
+  # TMDB deletes or merges records now and then. For a title already in the catalogue, that is a state, not a
+  # failure: it has left every platform. The title stays, with its history, for the alerts.
+  def remove(kind, tmdb_id)
+    availability_sync.close_all(Title.find_by!(tmdb_id: tmdb_id, kind: kind), synced_on: Date.current)
+    Rails.logger.info("[SyncTmdbJob] #{kind} #{tmdb_id} no longer on TMDB: availabilities closed")
+    :removed
+  end
+
+  def skip(tmdb_kind, tmdb_id, error)
     Rails.logger.warn("[SyncTmdbJob] #{tmdb_kind} #{tmdb_id} skipped: #{error.class}: #{error.message}")
     :failed
   end

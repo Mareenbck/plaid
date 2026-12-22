@@ -24,10 +24,7 @@ class Title < ApplicationRecord
   # or on their variants. An unknown slug matches nothing.
   scope :available_on, lambda { |platform_slugs|
     main_ids = Platform.mains.with_slugs(platform_slugs).select(:id)
-    title_ids = Availability.current.included.joins(:platform)
-      .where(platforms: { id: main_ids }).or(Availability.current.included.joins(:platform).where(platforms: { main_platform_id: main_ids }))
-      .select(:title_id)
-    where(id: title_ids)
+    where(id: Availability.current.included.on_main_platforms(main_ids).select(:title_id))
   }
 
   def poster_url

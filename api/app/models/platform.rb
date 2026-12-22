@@ -20,11 +20,7 @@ class Platform < ApplicationRecord
   scope :with_slugs, ->(slugs) { where(slug: Array(slugs).map(&:to_s)) }
   # Main platforms with at least one title currently included (subscription, free or with ads), directly or
   # through a variant: the ones worth offering in a filter.
-  scope :with_included_titles, lambda {
-    platform_ids = Availability.current.included.joins(:platform)
-      .select("COALESCE(platforms.main_platform_id, platforms.id)")
-    mains.where(id: platform_ids)
-  }
+  scope :with_included_titles, -> { mains.where(id: Availability.current.included.main_platform_ids) }
 
   # "Canal+" => "canal-plus", "Pathé Home" => "pathe-home".
   def self.slug_for(name)

@@ -16,8 +16,21 @@ class Availability < ApplicationRecord
   validates :available_from, presence: true
   validate :period_is_in_order
 
+  # The one place that says a variant counts for its main platform (Platform#main is the same rule on loaded records).
+  MAIN_PLATFORM_ID = Arel.sql("COALESCE(platforms.main_platform_id, platforms.id)")
+
   scope :current, -> { where(available_until: nil) }
   scope :included, -> { where(offer_type: INCLUDED_OFFER_TYPES) }
+  # On these main platforms, directly or through one of their variants. `main_platform_ids`: ids or a relation.
+  scope :on_main_platforms, lambda { |main_platform_ids|
+    ids = main_platform_ids.respond_to?(:arel) ? main_platform_ids.arel : Array(main_platform_ids)
+    joins(:platform).where(MAIN_PLATFORM_ID.in(ids))
+  }
+
+  # Ids of the main platforms of these availabilities, as a subquery.
+  def self.main_platform_ids
+    joins(:platform).select(MAIN_PLATFORM_ID)
+  end
 
   def included?
     INCLUDED_OFFER_TYPES.include?(offer_type)

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { MockLink } from '@apollo/client/testing';
@@ -270,6 +270,55 @@ describe('CatalogView', () => {
       });
 
       expect(await screen.findByRole('heading', { name: 'Friends' })).toBeInTheDocument();
+      await waitFor(() => expect(currentUrl()).toBe('/?platform=netflix'));
+    });
+
+    describe('platform in the URL that the filter does not offer', () => {
+      it('drops it from the URL and keeps the known ones selected', async () => {
+        renderCatalog({
+          route: '/?platform=netflix&platform=old-platform',
+          mocks: [
+            titlesMock({ platformSlugs: ['netflix', 'old-platform'], titles: [friends] }),
+            titlesMock({ platformSlugs: ['netflix'], titles: [friends] }),
+          ],
+        });
+
+        await waitFor(() => expect(currentUrl()).toBe('/?platform=netflix'));
+        expect(await screen.findByRole('heading', { name: 'Friends' })).toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: 'Netflix' })).toHaveAttribute('aria-pressed', 'true');
+      });
+
+      it('shows every platform again, keeping the kind, when no platform of the URL is known', async () => {
+        renderCatalog({
+          route: '/?type=series&platform=old-platform',
+          mocks: [
+            titlesMock({ kind: 'SERIES', platformSlugs: ['old-platform'], titles: [] }),
+            titlesMock({ kind: 'SERIES', titles: [friends] }),
+          ],
+        });
+
+        await waitFor(() => expect(currentUrl()).toBe('/?type=series'));
+        expect(await screen.findByRole('heading', { name: 'Friends' })).toBeInTheDocument();
+        expect(await screen.findByRole('button', { name: 'Toutes les plateformes' })).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
+        expect(filterButton('Séries')).toHaveAttribute('aria-pressed', 'true');
+      });
+
+      it('keeps the URL as it is when the platforms cannot be loaded', async () => {
+        renderCatalog({
+          route: '/?platform=old-platform',
+          mocks: [titlesMock({ platformSlugs: ['old-platform'], titles: [] })],
+          platforms: platformsErrorMock(),
+        });
+
+        expect(
+          await screen.findByText('Le filtre par plateforme est indisponible pour le moment.'),
+        ).toBeInTheDocument();
+        expect(await screen.findByText('Aucun titre sur les plateformes choisies.')).toBeInTheDocument();
+        expect(currentUrl()).toBe('/?platform=old-platform');
+      });
     });
 
     it('keeps the kind filter when a platform is chosen', async () => {
