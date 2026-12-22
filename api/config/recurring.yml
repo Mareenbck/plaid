@@ -22,3 +22,8 @@ production:
   sync_tmdb:
     class: SyncTmdbJob
     schedule: every day at 4am Europe/Paris
+
+  # After the TMDB sync, so that new titles come with their IMDb id. Within the OMDb quota (see OmdbClient).
+  enrich_omdb:
+    class: EnrichOmdbJob
+    schedule: every day at 5am Europe/Paris

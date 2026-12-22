@@ -1,6 +1,7 @@
 import type { CatalogTitle, TitleAvailability } from '@graphql/titles/titles.types';
 
 import { KIND_LABELS } from '../../catalog.constants';
+import { TitleRatings } from '../title-ratings/TitleRatings';
 import styles from './TitleCard.module.css';
 
 // More would not fit on a card: the first genres are the main ones (TMDB order).
@@ -12,7 +13,9 @@ type TitleCardProps = {
   title: CatalogTitle;
 };
 
-export function TitleCard({ title: { title, kind, releaseYear, posterUrl, genres, availabilities } }: TitleCardProps) {
+export function TitleCard({
+  title: { title, kind, releaseYear, posterUrl, genres, ratings, availabilities },
+}: TitleCardProps) {
   const details = [KIND_LABELS[kind], releaseYear].filter(Boolean).join(' · ');
 
   return (
@@ -29,6 +32,10 @@ export function TitleCard({ title: { title, kind, releaseYear, posterUrl, genres
       )}
       <h2 className={styles.title}>{title}</h2>
       <p className={styles.details}>{details}</p>
+      <TitleRatings
+        kind={kind}
+        ratings={ratings}
+      />
       {genres.length > 0 && (
         <ul
           className={styles.genres}

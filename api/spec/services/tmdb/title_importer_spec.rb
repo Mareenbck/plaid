@@ -164,4 +164,82 @@ RSpec.describe Tmdb::TitleImporter do
       expect(Title.count).to eq(0)
     end
   end
+
+  describe "TMDB rating" do
+    def tmdb_rating
+      Title.last.title_sources.find_by(source: "tmdb")
+    end
+
+    it "records the TMDB rating on a 0-100 scale, with its votes and the sync time" do
+      importer.call("movie", matrix, synced_at: synced_at)
+
+      expect(tmdb_rating).to have_attributes(
+        raw_value: "8.268", score: 82.68, votes_count: 29_560, fetched_at: synced_at,
+        payload: { "vote_average" => 8.268, "vote_count" => 29_560 }
+      )
+    end
+
+    it "updates it at the next sync" do
+      importer.call("movie", matrix)
+      importer.call("movie", matrix.merge("vote_average" => 8.3, "vote_count" => 29_600))
+
+      expect(tmdb_rating).to have_attributes(score: 83.0, votes_count: 29_600)
+    end
+
+    it "records no rating for a title without votes, and drops the previous one" do
+      importer.call("movie", matrix)
+      importer.call("movie", matrix.merge("vote_average" => 0, "vote_count" => 0))
+
+      expect(tmdb_rating).to be_nil
+    end
+
+    it "leaves the OMDb ratings alone" do
+      importer.call("movie", matrix)
+      TitleSource.record(Title.last, %w[imdb], { "imdb" => { raw_value: "8.7", score: 87.0 } }, fetched_at: synced_at)
+
+      importer.call("movie", matrix)
+
+      expect(Title.last.title_sources.pluck(:source)).to contain_exactly("imdb", "tmdb")
+    end
+  end
+
+  describe "IMDb id changed by TMDB" do
+    let(:checked_at) { Time.zone.local(2026, 12, 15, 5, 0) }
+
+    def rated_matrix
+      importer.call("movie", matrix)
+      title = Title.last
+      Omdb::RatingsImporter.new.call(title, omdb_fixture("tt0133093"), checked_at: checked_at)
+      title.reload
+    end
+
+    it "drops the OMDb ratings when TMDB drops the IMDb id" do
+      title = rated_matrix
+
+      importer.call("movie", matrix.merge("external_ids" => { "imdb_id" => nil }), synced_at: synced_at)
+
+      expect(title.reload).to have_attributes(imdb_id: nil, omdb_checked_at: nil, omdb_payload: nil)
+      expect(title.title_sources.pluck(:source)).to eq([ "tmdb" ])
+    end
+
+    it "drops the OMDb ratings when TMDB fixes the IMDb id, so that the title is asked about first" do
+      title = rated_matrix
+      other = create_title(imdb_id: "tt0000002", omdb_checked_at: checked_at - 30.days)
+
+      importer.call("movie", matrix.merge("external_ids" => { "imdb_id" => "tt0000001" }), synced_at: synced_at)
+
+      expect(title.reload).to have_attributes(imdb_id: "tt0000001", omdb_checked_at: nil, omdb_payload: nil)
+      expect(title.title_sources.pluck(:source)).to eq([ "tmdb" ])
+      expect(other.reload.omdb_checked_at).to eq(checked_at - 30.days)
+    end
+
+    it "keeps the OMDb ratings when the IMDb id stays the same" do
+      title = rated_matrix
+
+      importer.call("movie", matrix, synced_at: synced_at)
+
+      expect(title.reload.omdb_checked_at).to eq(checked_at)
+      expect(title.title_sources.count).to eq(4)
+    end
+  end
 end

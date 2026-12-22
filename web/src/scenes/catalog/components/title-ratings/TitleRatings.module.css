@@ -1,0 +1,35 @@
+.ratings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+}
+
+.rating {
+  white-space: nowrap;
+}
+
+.source {
+  color: var(--color-text-secondary);
+}
+
+.value {
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.missing {
+  color: var(--color-text-secondary);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

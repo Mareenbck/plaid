@@ -69,6 +69,7 @@ bin/dev                       # API + front en local
 | Types GraphQL | `cd web && npm run codegen`         |
 | Jobs en local | lancés par `bin/dev` (Solid Queue)  |
 | Synchro TMDB  | `cd api && bin/rails tmdb:sync`     |
+| Notes OMDb    | `cd api && bin/rails omdb:enrich`   |
 
 Si une commande de ce tableau n'existe pas encore, crée-la plutôt que de contourner.
 

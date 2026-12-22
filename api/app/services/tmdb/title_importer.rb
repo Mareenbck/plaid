@@ -1,6 +1,6 @@
 module Tmdb
   # Turns a TMDB details response (with external_ids, keywords and watch/providers appended) into a Title with its
-  # genres, keywords and availabilities in France. Idempotent: a title is found by (tmdb_id, kind) and updated in place.
+  # genres, keywords, TMDB rating and availabilities in France. Idempotent: a title is found by (tmdb_id, kind) and updated in place.
   class TitleImporter
     def initialize(availability_sync: AvailabilitySync.new)
       @availability_sync = availability_sync
@@ -12,9 +12,11 @@ module Tmdb
         title = Title.find_or_initialize_by(tmdb_id: details.fetch("id"), kind: kind)
         status = title.new_record? ? :created : :updated
         title.assign_attributes(attributes(details, synced_at))
+        forget_omdb_ratings(title, synced_at) if title.persisted? && title.imdb_id_changed?
         title.save!
         replace_genres(title, details.fetch("genres", []))
         replace_keywords(title, keyword_entries(details))
+        TitleSource.record(title, %w[tmdb], tmdb_rating(details), fetched_at: synced_at)
         @availability_sync.call(title, details, synced_on: synced_at.to_date)
         status
       end
@@ -44,6 +46,24 @@ module Tmdb
 
       Rails.logger.warn("[Tmdb::TitleImporter] #{details['id']}: malformed IMDb id #{value.inspect} dropped") if value.present?
       nil
+    end
+
+    # OMDb ratings belong to an IMDb id: when TMDB fixes or drops it, they are no longer this title's. A fixed id is
+    # asked about first at the next enrichment.
+    def forget_omdb_ratings(title, synced_at)
+      TitleSource.record(title, TitleSource::OMDB_SOURCES, {}, fetched_at: synced_at)
+      title.omdb_checked_at = nil
+      title.omdb_payload = nil
+    end
+
+    # TMDB gives 0 with no vote: that is no rating, not a bad one.
+    def tmdb_rating(details)
+      average = details["vote_average"]
+      votes = details["vote_count"].to_i
+      return {} unless votes.positive? && average.is_a?(Numeric) && average.between?(0, 10)
+
+      { "tmdb" => { raw_value: average.to_s, score: TitleSource.score_out_of_ten(average), votes_count: votes,
+                    payload: details.slice("vote_average", "vote_count") } }
     end
 
     # Films list keywords under "keywords", series under "results".
