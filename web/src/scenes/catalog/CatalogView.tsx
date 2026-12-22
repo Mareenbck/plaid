@@ -5,12 +5,14 @@ import type { TitleKind } from '@graphql/generated';
 import type { CatalogTitle } from '@graphql/titles/titles.types';
 import useTitles from '@graphql/titles/useTitles';
 
-import { kindFromUrlValue, urlValueFromKind } from './catalog.constants';
+import { kindFromUrlValue, platformSlugsFromUrlValues, urlValueFromKind } from './catalog.constants';
 import styles from './CatalogView.module.css';
 import { KindFilter } from './components/kind-filter/KindFilter';
+import { PlatformFilter } from './components/platform-filter/PlatformFilter';
 import { TitleCard } from './components/title-card/TitleCard';
 
 const KIND_PARAM = 'type';
+const PLATFORM_PARAM = 'platform';
 
 const EMPTY_MESSAGES: Record<TitleKind | 'ALL', string> = {
   ALL: 'Le catalogue est vide.',
@@ -18,14 +20,32 @@ const EMPTY_MESSAGES: Record<TitleKind | 'ALL', string> = {
   SERIES: 'Aucune série dans le catalogue.',
 };
 
+const EMPTY_ON_PLATFORMS_MESSAGES: Record<TitleKind | 'ALL', string> = {
+  ALL: 'Aucun titre sur les plateformes choisies.',
+  MOVIE: 'Aucun film sur les plateformes choisies.',
+  SERIES: 'Aucune série sur les plateformes choisies.',
+};
+
+type CatalogFilters = {
+  kind: TitleKind | undefined;
+  platformSlugs: string[];
+};
+
 // Temporary page used to check the catalogue data during phase 1; the weekly top 10 replaces it in phase 2.
 export function CatalogView() {
   const [searchParams, setSearchParams] = useSearchParams();
   const kind = kindFromUrlValue(searchParams.get(KIND_PARAM));
+  const platformSlugs = platformSlugsFromUrlValues(searchParams.getAll(PLATFORM_PARAM));
 
-  function selectKind(newKind: TitleKind | undefined) {
-    const urlValue = newKind && urlValueFromKind(newKind);
-    setSearchParams(urlValue ? { [KIND_PARAM]: urlValue } : {});
+  // Each filter keeps the other one in the URL.
+  function updateFilters(filters: CatalogFilters) {
+    const params = new URLSearchParams();
+    const kindUrlValue = filters.kind && urlValueFromKind(filters.kind);
+    if (kindUrlValue) {
+      params.set(KIND_PARAM, kindUrlValue);
+    }
+    filters.platformSlugs.forEach((platformSlug) => params.append(PLATFORM_PARAM, platformSlug));
+    setSearchParams(params);
   }
 
   return (
@@ -37,20 +57,25 @@ export function CatalogView() {
         </div>
         <KindFilter
           selected={kind}
-          onChange={selectKind}
+          onChange={(newKind) => updateFilters({ kind: newKind, platformSlugs })}
         />
       </header>
-      {/* A new list per kind: its state (e.g. a failed "Voir plus") must not leak into the next filter. */}
+      <PlatformFilter
+        selected={platformSlugs}
+        onChange={(newPlatformSlugs) => updateFilters({ kind, platformSlugs: newPlatformSlugs })}
+      />
+      {/* A new list per filter: its state (e.g. a failed "Voir plus") must not leak into the next one. */}
       <CatalogContent
-        key={kind ?? 'ALL'}
+        key={`${kind ?? 'ALL'}|${platformSlugs.join(',')}`}
         kind={kind}
+        platformSlugs={platformSlugs}
       />
     </section>
   );
 }
 
-function CatalogContent({ kind }: { kind: TitleKind | undefined }) {
-  const { titles, hasMore, loading, loadingMore, error, loadMoreFailed, loadMore } = useTitles(kind);
+function CatalogContent({ kind, platformSlugs }: CatalogFilters) {
+  const { titles, hasMore, loading, loadingMore, error, loadMoreFailed, loadMore } = useTitles({ kind, platformSlugs });
 
   useEffect(() => {
     if (error) {
@@ -67,7 +92,8 @@ function CatalogContent({ kind }: { kind: TitleKind | undefined }) {
   }
 
   if (titles.length === 0) {
-    return <p className={styles.empty}>{EMPTY_MESSAGES[kind ?? 'ALL']}</p>;
+    const messages = platformSlugs.length > 0 ? EMPTY_ON_PLATFORMS_MESSAGES : EMPTY_MESSAGES;
+    return <p className={styles.empty}>{messages[kind ?? 'ALL']}</p>;
   }
 
   return (

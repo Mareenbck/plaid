@@ -1,5 +1,7 @@
 # Nightly catalogue sync from TMDB: weekly trends plus the most popular titles available in France
-# (subscription, free or with ads), imported with their genres, keywords and IMDb id.
+# (subscription, free or with ads), imported with their genres, keywords, IMDb id and platforms.
+# Titles already in the catalogue are refreshed too, even when they left every list: that is how a departure
+# from a platform is seen.
 # Safe to run again: titles are updated in place. Run by hand with `bin/rails tmdb:sync`.
 #
 # Never two syncs at once: they would double the TMDB traffic and fight over the same titles' genres.
@@ -20,7 +22,6 @@ class SyncTmdbJob < ApplicationJob
   TRENDING_PAGES = 2
   DISCOVER_PAGES = 10 # 20 titles per page
   MIN_VOTE_COUNT = 20 # below that, a title is too confidential to be rated (spike 1.0)
-  INCLUDED_OFFERS = %w[flatrate free ads].freeze
   # News, Reality, Soap, Talk: shows that are not series (spike 1.0).
   EXCLUDED_GENRE_IDS = [ 10763, 10764, 10766, 10767 ].freeze
   # A few titles may fail on their own; this many in a row means an outage, and the job fails instead of
@@ -68,8 +69,9 @@ class SyncTmdbJob < ApplicationJob
     result = Result.new(0, 0, 0, 0)
     consecutive_failures = 0
     KINDS.each do |kind, tmdb_kind|
-      candidate_ids(tmdb_kind).each do |tmdb_id|
-        outcome = sync_title(kind, tmdb_kind, tmdb_id)
+      known_ids = Title.where(kind: kind).order(:id).pluck(:tmdb_id).to_set
+      (candidate_ids(tmdb_kind) | known_ids.to_a).each do |tmdb_id|
+        outcome = sync_title(kind, tmdb_kind, tmdb_id, known: known_ids.include?(tmdb_id))
         result[outcome] += 1
         consecutive_failures = outcome == :failed ? consecutive_failures + 1 : 0
         raise TooManyFailures, "#{consecutive_failures} titles failed in a row, sync stopped: #{result}" if consecutive_failures >= MAX_CONSECUTIVE_FAILURES
@@ -103,7 +105,7 @@ class SyncTmdbJob < ApplicationJob
   def discover_params(page)
     {
       watch_region: "FR",
-      with_watch_monetization_types: INCLUDED_OFFERS.join("|"),
+      with_watch_monetization_types: Availability::INCLUDED_OFFER_TYPES.join("|"),
       without_genres: EXCLUDED_GENRE_IDS.join("|"),
       "vote_count.gte": MIN_VOTE_COUNT,
       sort_by: "popularity.desc",
@@ -111,10 +113,11 @@ class SyncTmdbJob < ApplicationJob
     }
   end
 
-  # Returns the Result member to increment.
-  def sync_title(kind, tmdb_kind, tmdb_id)
+  # Returns the Result member to increment. The selection rules only decide which titles enter the catalogue:
+  # a known title is always refreshed, so that leaving its last platform closes its availabilities.
+  def sync_title(kind, tmdb_kind, tmdb_id, known:)
     details = client.details(tmdb_kind, tmdb_id)
-    return :excluded if excluded?(details)
+    return :excluded if !known && excluded?(details)
 
     importer.call(kind, details)
   rescue TmdbClient::AuthenticationError
@@ -134,6 +137,6 @@ class SyncTmdbJob < ApplicationJob
 
   def included_in_france?(details)
     offers = details.dig("watch/providers", "results", "FR") || {}
-    INCLUDED_OFFERS.any? { |offer| offers[offer].present? }
+    Availability::INCLUDED_OFFER_TYPES.any? { |offer_type| offers[offer_type].present? }
   end
 end

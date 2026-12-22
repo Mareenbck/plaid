@@ -26,3 +26,9 @@ export const KIND_LABELS: Record<TitleKind, string> = {
   MOVIE: 'Film',
   SERIES: 'Série',
 };
+
+// Platforms are written in the URL by slug, as repeated `platform` search params
+// (?platform=netflix&platform=canal-plus). The URL is untrusted input: keep the values that look like slugs, once each.
+export function platformSlugsFromUrlValues(values: string[]): string[] {
+  return [...new Set(values.filter((value) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value)))];
+}

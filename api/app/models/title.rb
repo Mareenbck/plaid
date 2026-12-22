@@ -10,6 +10,8 @@ class Title < ApplicationRecord
   has_many :genres, through: :title_genres
   has_many :title_keywords, dependent: :delete_all
   has_many :keywords, through: :title_keywords
+  has_many :availabilities, dependent: :delete_all
+  has_many :current_availabilities, -> { current }, class_name: "Availability", inverse_of: :title
 
   validates :tmdb_id, presence: true, numericality: { only_integer: true, greater_than: 0 },
     uniqueness: { scope: :kind }
@@ -18,6 +20,15 @@ class Title < ApplicationRecord
 
   # Most popular first; the id breaks ties so pagination stays stable.
   scope :by_popularity, -> { order(popularity: :desc, id: :asc) }
+  # Titles currently included (subscription, free or with ads) on one of these main platforms, given by slug,
+  # or on their variants. An unknown slug matches nothing.
+  scope :available_on, lambda { |platform_slugs|
+    main_ids = Platform.mains.with_slugs(platform_slugs).select(:id)
+    title_ids = Availability.current.included.joins(:platform)
+      .where(platforms: { id: main_ids }).or(Availability.current.included.joins(:platform).where(platforms: { main_platform_id: main_ids }))
+      .select(:title_id)
+    where(id: title_ids)
+  }
 
   def poster_url
     "#{POSTER_BASE_URL}#{POSTER_SIZE}#{poster_path}" if poster_path.present?
@@ -25,5 +36,11 @@ class Title < ApplicationRecord
 
   def release_year
     release_date&.year
+  end
+
+  # Current offers grouped by main platform, included ones first. Preload `current_availabilities: { platform:
+  # :main_platform }` when listing titles.
+  def platform_offers
+    PlatformOffer.from(current_availabilities)
   end
 end

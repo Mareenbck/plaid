@@ -2,17 +2,36 @@ import { GraphQLError } from 'graphql';
 
 import type { MockLink } from '@apollo/client/testing';
 
-import type { TitleKind, TitlesQuery, TitlesQueryVariables } from '@graphql/generated';
+import type { OfferType, TitleKind, TitlesQuery, TitlesQueryVariables } from '@graphql/generated';
+import type { FilterPlatform } from '@graphql/platforms/platforms.types';
 import { TITLES_QUERY } from '@graphql/titles/titles.gql';
-import type { CatalogTitle } from '@graphql/titles/titles.types';
+import type { CatalogTitle, TitleAvailability } from '@graphql/titles/titles.types';
 
 export function buildGenre(id: string, name: string): CatalogTitle['genres'][number] {
   return { __typename: 'Genre', id, name };
 }
 
-type TitlesMockOptions = {
+const INCLUDED_OFFER_TYPES: OfferType[] = ['SUBSCRIPTION', 'FREE', 'ADS'];
+
+export function buildAvailability(
+  { id, name, logoUrl }: FilterPlatform,
+  offerTypes: OfferType[] = ['SUBSCRIPTION'],
+): TitleAvailability {
+  return {
+    __typename: 'Availability',
+    platform: { __typename: 'Platform', id, name, logoUrl },
+    offerTypes,
+    included: offerTypes.some((offerType) => INCLUDED_OFFER_TYPES.includes(offerType)),
+  };
+}
+
+type TitlesFilters = {
   kind?: TitleKind;
+  platformSlugs?: string[];
   after?: string;
+};
+
+type TitlesMockOptions = TitlesFilters & {
   titles: CatalogTitle[];
   hasNextPage?: boolean;
 };
@@ -24,6 +43,7 @@ export function buildTitle(overrides: Partial<CatalogTitle> & Pick<CatalogTitle,
     releaseYear: 2020,
     posterUrl: `https://image.tmdb.org/t/p/w342/${overrides.id}.jpg`,
     genres: [],
+    availabilities: [],
     ...overrides,
   };
 }
@@ -35,18 +55,17 @@ export function buildTitles(count: number, start = 1): CatalogTitle[] {
   );
 }
 
-function variablesFor(kind?: TitleKind, after?: string): TitlesQueryVariables {
-  return { kind, first: 20, ...(after ? { after } : {}) };
+function variablesFor({ kind, platformSlugs, after }: TitlesFilters): TitlesQueryVariables {
+  return { kind, platformSlugs, first: 20, ...(after ? { after } : {}) };
 }
 
 export function titlesMock({
-  kind,
-  after,
   titles,
   hasNextPage = false,
+  ...filters
 }: TitlesMockOptions): MockLink.MockedResponse<TitlesQuery, TitlesQueryVariables> {
   return {
-    request: { query: TITLES_QUERY, variables: variablesFor(kind, after) },
+    request: { query: TITLES_QUERY, variables: variablesFor(filters) },
     result: {
       data: {
         __typename: 'Query',
@@ -65,17 +84,17 @@ export function titlesMock({
 }
 
 export function titlesNetworkErrorMock(
-  options: { kind?: TitleKind; after?: string } = {},
+  filters: TitlesFilters = {},
 ): MockLink.MockedResponse<TitlesQuery, TitlesQueryVariables> {
   return {
-    request: { query: TITLES_QUERY, variables: variablesFor(options.kind, options.after) },
+    request: { query: TITLES_QUERY, variables: variablesFor(filters) },
     error: new Error('Failed to fetch'),
   };
 }
 
 export function titlesGraphQLErrorMock(): MockLink.MockedResponse<TitlesQuery, TitlesQueryVariables> {
   return {
-    request: { query: TITLES_QUERY, variables: variablesFor() },
+    request: { query: TITLES_QUERY, variables: variablesFor({}) },
     result: { errors: [new GraphQLError('Internal server error')] },
   };
 }

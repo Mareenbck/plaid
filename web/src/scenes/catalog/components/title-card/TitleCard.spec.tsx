@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 
-import { buildGenre, buildTitle } from '@graphql/titles/titles.mocks';
+import { buildPlatform, canalPlus, hboMax, netflix } from '@graphql/platforms/platforms.mocks';
+import { buildAvailability, buildGenre, buildTitle } from '@graphql/titles/titles.mocks';
 
 import { TitleCard } from './TitleCard';
 
@@ -64,6 +65,94 @@ describe('TitleCard', () => {
       render(<TitleCard title={buildTitle({ id: '1', title: 'Inédit', genres: [] })} />);
 
       expect(screen.queryByRole('list', { name: 'Genres' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('where to watch', () => {
+    function whereToWatch() {
+      return screen.getByRole('list', { name: 'Où regarder' });
+    }
+
+    it('shows the logo of each platform that includes the title, in the order given by the API', () => {
+      const availabilities = [buildAvailability(netflix), buildAvailability(canalPlus, ['ADS'])];
+      render(<TitleCard title={buildTitle({ id: '1', title: 'Friends', availabilities })} />);
+
+      const logos = within(whereToWatch()).getAllByRole('img');
+      expect(logos.map((logo) => logo.getAttribute('alt'))).toEqual(['Netflix', 'Canal+']);
+      expect(logos[0]).toHaveAttribute('src', netflix.logoUrl);
+    });
+
+    it('shows the platforms offering the title for free too', () => {
+      render(
+        <TitleCard
+          title={buildTitle({ id: '1', title: 'Arte', availabilities: [buildAvailability(hboMax, ['FREE'])] })}
+        />,
+      );
+
+      expect(within(whereToWatch()).getByRole('img', { name: 'HBO Max' })).toBeInTheDocument();
+    });
+
+    it('shows the name of a platform without logo', () => {
+      const availabilities = [
+        buildAvailability(buildPlatform('99', 'plateforme-sans-logo', 'Plateforme sans logo', { logoUrl: null })),
+      ];
+      render(<TitleCard title={buildTitle({ id: '1', title: 'Dune', availabilities })} />);
+
+      expect(within(whereToWatch()).getByText('Plateforme sans logo')).toBeInTheDocument();
+    });
+
+    it('shows at most 4 logos and says how many platforms are left', () => {
+      const availabilities = ['1', '2', '3', '4', '5', '6'].map((id) =>
+        buildAvailability(buildPlatform(id, `plateforme-${id}`, `Plateforme ${id}`)),
+      );
+      render(<TitleCard title={buildTitle({ id: '1', title: 'Dune', availabilities })} />);
+
+      expect(within(whereToWatch()).getAllByRole('img')).toHaveLength(4);
+      expect(screen.queryByRole('img', { name: 'Plateforme 5' })).not.toBeInTheDocument();
+      expect(within(whereToWatch()).getByText('+2')).toBeInTheDocument();
+      expect(within(whereToWatch()).getByText('et 2 autres plateformes')).toBeInTheDocument();
+    });
+
+    it('says "autre plateforme" in the singular when only one is left', () => {
+      const availabilities = ['1', '2', '3', '4', '5'].map((id) =>
+        buildAvailability(buildPlatform(id, `plateforme-${id}`, `Plateforme ${id}`)),
+      );
+      render(<TitleCard title={buildTitle({ id: '1', title: 'Dune', availabilities })} />);
+
+      expect(within(whereToWatch()).getByText('et 1 autre plateforme')).toBeInTheDocument();
+    });
+
+    it('shows "Location ou achat" without any logo when the title can only be rented or bought', () => {
+      const availabilities = [
+        buildAvailability(buildPlatform('2', 'apple-tv-store', 'Apple TV Store'), ['RENT', 'BUY']),
+      ];
+      render(<TitleCard title={buildTitle({ id: '1', title: 'Dune', availabilities })} />);
+
+      expect(screen.getByText('Location ou achat')).toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: 'Où regarder' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('img', { name: 'Apple TV Store' })).not.toBeInTheDocument();
+    });
+
+    it('shows only the included platforms when the title can also be rented or bought', () => {
+      const availabilities = [
+        buildAvailability(netflix),
+        buildAvailability(buildPlatform('2', 'apple-tv-store', 'Apple TV Store'), ['RENT', 'BUY']),
+      ];
+      render(<TitleCard title={buildTitle({ id: '1', title: 'Dune', availabilities })} />);
+
+      expect(
+        within(whereToWatch())
+          .getAllByRole('img')
+          .map((logo) => logo.getAttribute('alt')),
+      ).toEqual(['Netflix']);
+      expect(screen.queryByText('Location ou achat')).not.toBeInTheDocument();
+    });
+
+    it('shows nothing about platforms when the title is on none', () => {
+      render(<TitleCard title={buildTitle({ id: '1', title: 'Dune', availabilities: [] })} />);
+
+      expect(screen.queryByRole('list', { name: 'Où regarder' })).not.toBeInTheDocument();
+      expect(screen.queryByText('Location ou achat')).not.toBeInTheDocument();
     });
   });
 });

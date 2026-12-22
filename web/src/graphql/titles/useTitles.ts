@@ -8,10 +8,16 @@ import { TITLES_QUERY } from '@graphql/titles/titles.gql';
 
 export const TITLES_PAGE_SIZE = 20;
 
-export default function useTitles(kind: TitleKind | undefined) {
+type TitlesFilters = {
+  kind: TitleKind | undefined;
+  // Slugs of the main platforms; empty for every platform.
+  platformSlugs: string[];
+};
+
+export default function useTitles({ kind, platformSlugs }: TitlesFilters) {
   const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const { data, error, networkStatus, fetchMore } = useQuery<TitlesQuery, TitlesQueryVariables>(TITLES_QUERY, {
-    variables: { kind, first: TITLES_PAGE_SIZE },
+    variables: { kind, platformSlugs: platformSlugs.length > 0 ? platformSlugs : undefined, first: TITLES_PAGE_SIZE },
     notifyOnNetworkStatusChange: true,
   });
 
