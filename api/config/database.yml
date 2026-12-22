@@ -40,8 +40,14 @@ development:
 # re-generated from your development database when you run "rake".
 # Do not set this db to the same as development or production.
 test:
-  <<: *default
-  database: plaid_test
+  primary:
+    <<: *default
+    database: plaid_test
+  # Same split as development and production, so that specs can read Solid Queue's tables (sync status page).
+  queue:
+    <<: *default
+    database: plaid_test_queue
+    migrations_paths: db/queue_migrate
 
 # As with config/credentials.yml, you never want to store sensitive information,
 # like your database password, in your source code. If your source code is

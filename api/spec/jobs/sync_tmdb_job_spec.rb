@@ -405,6 +405,6 @@ RSpec.describe SyncTmdbJob do
   it "is scheduled every night in production, after the database backup" do
     schedule = YAML.load_file(Rails.root.join("config/recurring.yml"), aliases: true).dig("production", "sync_tmdb")
 
-    expect(schedule).to eq("class" => "SyncTmdbJob", "schedule" => "every day at 4am Europe/Paris")
+    expect(schedule).to include("class" => "SyncTmdbJob", "schedule" => "every day at 4am Europe/Paris")
   end
 end

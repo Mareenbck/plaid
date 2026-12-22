@@ -1,4 +1,12 @@
 """
+Requests made today to a rate-limited API, against our daily budget.
+"""
+type ApiQuota {
+  limit: Int!
+  used: Int!
+}
+
+"""
 Where a title can be watched now in France: one entry per main platform, all its variants together.
 """
 type Availability {
@@ -20,6 +28,24 @@ type Availability {
 }
 
 """
+What the catalogue holds.
+"""
+type CatalogVolumes {
+  movies: Int!
+
+  """
+  Main platforms, variants left out.
+  """
+  platforms: Int!
+
+  """
+  Titles rated, per source.
+  """
+  ratings: [RatingCount!]!
+  series: Int!
+}
+
+"""
 A TMDB genre, named in French.
 """
 type Genre {
@@ -31,6 +57,71 @@ type Genre {
 An ISO 8601-encoded date
 """
 scalar ISO8601Date @specifiedBy(url: "https://tools.ietf.org/html/rfc3339")
+
+"""
+An ISO 8601-encoded datetime
+"""
+scalar ISO8601DateTime @specifiedBy(url: "https://tools.ietf.org/html/rfc3339")
+
+"""
+A job that stopped on an error and was neither retried nor discarded.
+"""
+type JobFailure {
+  """
+  Exception and message, without the backtrace.
+  """
+  error: String!
+  failedAt: ISO8601DateTime!
+  jobClass: String!
+}
+
+"""
+One run of a recurring job.
+"""
+type JobRun {
+  durationSeconds: Int
+
+  """
+  Exception and message of a failed run.
+  """
+  error: String
+
+  """
+  When it succeeded or failed.
+  """
+  finishedAt: ISO8601DateTime
+
+  """
+  When the run was due (it starts at once unless another run holds it).
+  """
+  startedAt: ISO8601DateTime
+  status: JobRunStatus!
+}
+
+"""
+What became of a job run.
+"""
+enum JobRunStatus {
+  """
+  Stopped on an error.
+  """
+  FAILED
+
+  """
+  Running now.
+  """
+  RUNNING
+
+  """
+  Finished without error.
+  """
+  SUCCEEDED
+
+  """
+  Enqueued, not started yet.
+  """
+  WAITING
+}
 
 """
 How a title is offered on a platform.
@@ -121,6 +212,11 @@ type Query {
   platforms: [Platform!]!
 
   """
+  Health of the background jobs. Admin only: send the admin password in the X-Admin-Password header.
+  """
+  syncStatus: SyncStatus!
+
+  """
   Catalogue titles, most popular first.
   """
   titles(
@@ -178,6 +274,14 @@ type Rating {
 }
 
 """
+Number of titles rated by a source.
+"""
+type RatingCount {
+  count: Int!
+  source: RatingSource!
+}
+
+"""
 Where a rating comes from.
 """
 enum RatingSource {
@@ -200,6 +304,53 @@ enum RatingSource {
   TMDB users, out of 10.
   """
   TMDB
+}
+
+"""
+A job Solid Queue runs on a schedule (config/recurring.yml).
+"""
+type RecurringJob {
+  key: String!
+
+  """
+  Null when it has not run within SyncStatus.historyDays.
+  """
+  lastRun: JobRun
+
+  """
+  True when the last scheduled run, due more than 10 minutes ago, did not happen (scheduler down, missed night).
+  """
+  late: Boolean!
+
+  """
+  Description from config/recurring.yml, or the job class.
+  """
+  name: String!
+  nextRunAt: ISO8601DateTime
+
+  """
+  As written in config/recurring.yml, e.g. "every day at 4am Europe/Paris".
+  """
+  schedule: String!
+}
+
+"""
+Health of the background jobs that feed the catalogue.
+"""
+type SyncStatus {
+  catalog: CatalogVolumes!
+
+  """
+  Days a finished run stays visible: older ones are deleted.
+  """
+  historyDays: Int!
+  omdbQuota: ApiQuota!
+
+  """
+  Most recent first, at most 10.
+  """
+  recentFailures: [JobFailure!]!
+  recurringJobs: [RecurringJob!]!
 }
 
 """

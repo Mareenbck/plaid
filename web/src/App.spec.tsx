@@ -21,4 +21,11 @@ describe('App', () => {
     expect(screen.getByTestId('current-url')).toHaveTextContent(/^\/$/);
     await screen.findByText('Le catalogue est vide.');
   });
+
+  it('shows the sync status page at its address, without a link from the public pages', () => {
+    renderWithProviders(<App />, { route: '/admin/synchros' });
+
+    expect(screen.getByRole('heading', { level: 1, name: 'État des synchros' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /synchros/i })).not.toBeInTheDocument();
+  });
 });

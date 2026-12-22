@@ -15,6 +15,9 @@ module Types
     field :platforms, [ Types::PlatformType ], null: false,
       description: "Main platforms with at least one title included now, in TMDB's order for France."
 
+    field :sync_status, Types::SyncStatusType, null: false,
+      description: "Health of the background jobs. Admin only: send the admin password in the X-Admin-Password header."
+
     def ping
       "pong"
     end
@@ -28,6 +31,12 @@ module Types
 
     def platforms
       Platform.with_included_titles.by_display_priority
+    end
+
+    def sync_status
+      raise GraphQL::ExecutionError.new("Admin password missing or wrong", extensions: { code: "FORBIDDEN" }) unless context[:admin]
+
+      SyncStatus.new
     end
   end
 end

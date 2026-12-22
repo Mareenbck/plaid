@@ -208,4 +208,10 @@ RSpec.describe EnrichOmdbJob do
       expect(log.string).not_to include("test-omdb-key")
     end
   end
+
+  it "is scheduled every night in production, after the TMDB sync" do
+    schedule = YAML.load_file(Rails.root.join("config/recurring.yml"), aliases: true).dig("production", "enrich_omdb")
+
+    expect(schedule).to include("class" => "EnrichOmdbJob", "schedule" => "every day at 5am Europe/Paris")
+  end
 end
